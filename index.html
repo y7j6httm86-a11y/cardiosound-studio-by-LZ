@@ -1,0 +1,2958 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CardioSound Studio by LZ — Simulatore Auscultazione Cardiaca (PCG + ECG)</title>
+
+  <!-- iOS PWA / Web App Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CardioSound LZ" />
+  <meta name="theme-color" content="#0B1120" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="180x180" href="" />
+  <link id="webManifestLink" rel="manifest" href="" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #F8FAFC;
+      --border-subtle: #E2E8F0;
+      --crimson: #BE123C;
+      --crimson-hover: #9F1239;
+      --monitor-bg: #0B1120;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-app);
+      color: #0F172A;
+      margin: 0;
+      padding: 0;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      overflow-x: hidden;
+    }
+
+    /* Safe Area per Notch e Dynamic Island su iPhone */
+    header {
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+
+    .font-mono-tabular {
+      font-family: "JetBrains Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Barre orizzontali scorrevoli su iPhone senza scrollbar visibile */
+    .no-scrollbar {
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Target touch ergonomici >= 44px su mobile */
+    @media (max-width: 767px) {
+      .touch-target-mobile {
+        min-height: 44px;
+      }
+    }
+
+    /* Slider personalizzato con riempimento attivo a sinistra */
+    input[type="range"].clinical-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+      background: linear-gradient(to right, #BE123C 0%, #BE123C var(--fill-pct, 26.6%), #CBD5E1 var(--fill-pct, 26.6%), #CBD5E1 100%);
+      cursor: pointer;
+    }
+
+    input[type="range"].clinical-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 2px solid #BE123C;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"].clinical-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.14);
+    }
+
+    input[type="range"].vol-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+      background: linear-gradient(to right, #0F172A 0%, #0F172A var(--fill-pct, 85%), #CBD5E1 var(--fill-pct, 85%), #CBD5E1 100%);
+      cursor: pointer;
+    }
+
+    input[type="range"].vol-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 2px solid #0F172A;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+    }
+
+    @keyframes pulseSpot {
+      0% { transform: scale(0.92); opacity: 0.75; }
+      75% { transform: scale(1.65); opacity: 0; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+
+    .spot-ring-active {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseSpot 1.7s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- BANNER DISCRETO INSTALLAZIONE PWA SU iOS SAFARI -->
+  <div id="iosPwaBanner" class="hidden bg-slate-900 text-white border-b border-slate-800 px-3.5 py-2.5">
+    <div class="max-w-[1600px] mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-[#BE123C] flex items-center justify-center shrink-0 shadow-xs">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l2.5-6 4 12 2.5-6H21"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <p id="pwaBannerTitle" class="text-xs font-bold text-white truncate">Installa CardioSound Studio su iPhone</p>
+          <p id="pwaBannerSub" class="text-[11px] text-slate-300 truncate">Usala a schermo intero come app nativa</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="pwaShowStepsBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#BE123C] hover:bg-[#9F1239] text-white text-xs font-bold cursor-pointer">
+          Installa
+        </button>
+        <button id="pwaDismissBtn" type="button" class="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-xs cursor-pointer" aria-label="Chiudi">
+          ✕
+        </button>
+      </div>
+    </div>
+    <!-- Guida in 2 passaggi su Safari iOS -->
+    <div id="pwaStepsPanel" class="hidden max-w-[1600px] mx-auto mt-2.5 pt-2.5 border-t border-slate-800 text-xs text-slate-200 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5">
+      <span id="pwaStep1" class="flex items-center gap-1.5">
+        <span class="w-5 h-5 rounded-full bg-sky-500/20 text-sky-300 font-bold text-[11px] flex items-center justify-center shrink-0">1</span>
+        <span>Tocca l'icona <strong>Condividi</strong> (quadrato con freccia verso l'alto) nella barra di Safari.</span>
+      </span>
+      <span id="pwaStep2" class="flex items-center gap-1.5">
+        <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-[11px] flex items-center justify-center shrink-0">2</span>
+        <span>Scorri e seleziona <strong>"Aggiungi alla schermata Home"</strong>.</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- HEADER PRINCIPALE CON CONTROLLI CLINICI -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-2xs">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+
+      <!-- Riga 1 (Mobile) / Sinistra (Desktop): Identità Applicazione + Switch Lingua -->
+      <div class="flex items-center justify-between gap-2.5 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-[#BE123C] shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 truncate">CardioSound Studio by LZ</h1>
+              <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-50 text-[#BE123C] border border-rose-200 shrink-0">PCG + ECG</span>
+            </div>
+            <p id="appSubtitle" class="text-[11px] text-slate-500 hidden md:block">Simulatore Semeiologico di Auscultazione Cardiaca</p>
+          </div>
+        </div>
+
+        <!-- Selettore Lingua IT / EN sempre visibile in alto a destra su mobile -->
+        <div class="md:hidden bg-slate-100 p-1 rounded-full border border-slate-200 flex items-center text-xs font-bold shrink-0" role="group" aria-label="Language switch">
+          <button type="button" data-set-lang="it" class="lang-it-btn px-3 py-1 rounded-full bg-white text-slate-900 shadow-2xs transition cursor-pointer">
+            IT
+          </button>
+          <button type="button" data-set-lang="en" class="lang-en-btn px-3 py-1 rounded-full text-slate-600 hover:text-slate-900 transition cursor-pointer">
+            EN
+          </button>
+        </div>
+      </div>
+
+      <!-- Controlli Clinici Principali: strip orizzontale scorrevole su iPhone portrait, wrap su desktop -->
+      <div class="flex items-center md:flex-wrap gap-2 sm:gap-2.5 overflow-x-auto md:overflow-visible no-scrollbar pb-0.5 md:pb-0">
+
+        <!-- Selettore Lingua IT / EN (Desktop) -->
+        <div class="hidden md:flex bg-slate-100 p-1 rounded-full border border-slate-200 items-center text-[11px] font-bold shrink-0" role="group" aria-label="Language switch">
+          <button type="button" data-set-lang="it" class="lang-it-btn px-2.5 py-1 rounded-full bg-white text-slate-900 shadow-2xs transition cursor-pointer">
+            IT
+          </button>
+          <button type="button" data-set-lang="en" class="lang-en-btn px-2.5 py-1 rounded-full text-slate-600 hover:text-slate-900 transition cursor-pointer">
+            EN
+          </button>
+        </div>
+
+        <!-- 1. Pulsante Riproduci / Pausa con icona sempre coerente -->
+        <button id="mainPlayBtn" type="button" class="touch-target-mobile px-4 py-2 rounded-full bg-[#BE123C] hover:bg-[#9F1239] text-white font-semibold text-xs sm:text-sm shadow-xs flex items-center gap-2 transition cursor-pointer shrink-0">
+          <span id="mainPlayIconWrap" class="w-4 h-4 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/>
+            </svg>
+          </span>
+          <span id="mainPlayLabel" class="min-w-[66px] text-center">Riproduci</span>
+        </button>
+
+        <!-- 2. Selettore Testina Fonendoscopio -->
+        <div class="touch-target-mobile bg-slate-100 p-1 rounded-full border border-slate-200 flex items-center text-xs font-semibold shrink-0" role="group" aria-label="Testina fonendoscopio">
+          <button id="scopeDiaphragmBtn" type="button" class="px-3 py-1.5 md:py-1 rounded-full bg-white text-slate-900 shadow-2xs transition cursor-pointer" title="Diaframma (Alta freq. 100-600 Hz)">
+            Diaframma
+          </button>
+          <button id="scopeBellBtn" type="button" class="px-3 py-1.5 md:py-1 rounded-full text-slate-600 hover:text-slate-900 transition cursor-pointer" title="Campana (Bassa freq. 30-150 Hz)">
+            Campana
+          </button>
+        </div>
+
+        <!-- 3. Controllo Respiro + Fasi + Valsalva -->
+        <div class="touch-target-mobile flex items-center bg-slate-100 p-1 rounded-full border border-slate-200 gap-1 shrink-0">
+          <button id="breathToggleBtn" type="button" class="px-3 py-1.5 md:py-1 rounded-full bg-white hover:bg-slate-50 text-slate-800 border border-slate-200/80 font-semibold text-xs flex items-center gap-1.5 shadow-2xs transition cursor-pointer" title="Avvia o ferma il ciclo respiratorio">
+            <span id="breathIconWrap" class="w-3.5 h-3.5 flex items-center justify-center text-sky-600">
+              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M6 4a1 1 0 011 1v10a1 1 0 11-2 0V5a1 1 0 011-1zm8 0a1 1 0 011 1v10a1 1 0 11-2 0V5a1 1 0 011-1z" clip-rule="evenodd"/>
+              </svg>
+            </span>
+            <span id="breathToggleLabel">Pausa Respiro</span>
+          </button>
+
+          <select id="respModeSelect" aria-label="Fase respiratoria" class="bg-transparent text-xs font-semibold text-slate-700 px-2 py-1 rounded-full focus:outline-none cursor-pointer">
+            <option value="auto" data-i18n="respAuto">Respiro Automatico</option>
+            <option value="insp" data-i18n="respInsp">Inspirazione</option>
+            <option value="exp" data-i18n="respExp">Espirazione</option>
+            <option value="apnea" data-i18n="respApnea">Apnea</option>
+          </select>
+
+          <button id="valsalvaToggleBtn" type="button" class="px-2.5 py-1.5 md:py-1 rounded-full bg-white hover:bg-amber-50 text-slate-700 border border-slate-200 font-semibold text-xs flex items-center gap-1 transition cursor-pointer" title="Attiva/Disattiva Manovra di Valsalva (riduce il precarico)">
+            <span id="valsalvaDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+            <span>Valsalva</span>
+          </button>
+
+          <span id="respPhasePill" class="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800">
+            <span id="respPhaseDot" class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+            <span id="respPhaseText">Inspirazione</span>
+          </span>
+        </div>
+
+        <!-- 4. Controllo Frequenza Cardiaca (FC) o Velocità Audio Reale -->
+        <div class="touch-target-mobile flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200 shrink-0">
+          <span id="bpmControlLabel" class="text-xs font-semibold text-slate-500">FC:</span>
+          <button id="bpmMinusBtn" type="button" class="w-7 h-7 md:w-5 md:h-5 rounded-full bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold flex items-center justify-center cursor-pointer" title="-5 bpm / -0.05x">−</button>
+          <input id="bpmSlider" type="range" min="40" max="160" value="72" class="clinical-slider w-20 sm:w-24" style="--fill-pct: 26.6%;" aria-label="Frequenza cardiaca" />
+          <button id="bpmPlusBtn" type="button" class="w-7 h-7 md:w-5 md:h-5 rounded-full bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold flex items-center justify-center cursor-pointer" title="+5 bpm / +0.05x">+</button>
+          <span id="bpmReadout" class="font-mono-tabular text-xs font-bold text-[#BE123C] w-[66px] text-right select-none cursor-pointer" title="Doppio clic per ripristinare 72 bpm / 1.00x">72 bpm</span>
+        </div>
+
+        <!-- 5. Controllo Volume e Mute -->
+        <div class="touch-target-mobile flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-full border border-slate-200 shrink-0">
+          <button id="muteBtn" type="button" class="text-slate-700 hover:text-slate-900 cursor-pointer p-1 md:p-0" title="Attiva / Disattiva audio">
+            <svg id="volIconOn" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+            </svg>
+            <svg id="volIconOff" class="w-4 h-4 hidden text-rose-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+            </svg>
+          </button>
+          <input id="volSlider" type="range" min="0" max="100" value="85" class="vol-slider w-16 sm:w-20" style="--fill-pct: 85%;" aria-label="Volume audio" />
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENUTO PRINCIPALE: PILA VERTICALE OTTIMIZZATA SU MOBILE (<768px), 2 COLONNE SU DESKTOP -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-start">
+
+    <!-- SEZIONE PRINCIPALE (Monitor + Mappa + Scheda): prima su mobile, colonna destra su desktop -->
+    <section class="order-1 md:order-2 md:col-span-7 lg:col-span-8 space-y-4 sm:space-y-5">
+
+      <!-- MONITOR SCURO (#0B1120) -->
+      <div class="bg-[#0B1120] rounded-2xl border border-slate-800 p-3.5 sm:p-4 shadow-md text-white">
+        <div class="flex flex-wrap items-center justify-between gap-2.5 mb-3">
+          <div class="flex items-center gap-2">
+            <span id="monitorLed" class="w-2.5 h-2.5 rounded-full bg-slate-500 transition-colors"></span>
+            <span id="monitorTitle" class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-300">Monitor Sincronizzato ECG (DII) + PCG</span>
+          </div>
+
+          <!-- Switch Sorgente Audio + Caricamento File Reali (IndexedDB) -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="bg-slate-900 p-0.5 rounded-full border border-slate-700 flex items-center text-[11px] font-semibold" role="group" aria-label="Sorgente Audio">
+              <button id="sourceSynthBtn" type="button" class="px-2.5 py-1.5 sm:py-1 rounded-full bg-[#BE123C] text-white transition cursor-pointer">
+                Sintesi Dinamica
+              </button>
+              <button id="sourceRealBtn" type="button" class="px-2.5 py-1.5 sm:py-1 rounded-full text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1">
+                <span id="sourceRealLabel">Audio Reale</span>
+                <span id="realSourceBadgeDot" class="hidden w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              </button>
+            </div>
+
+            <input id="realAudioFileInput" type="file" accept=".wav,.mp3,.ogg,audio/*" class="hidden" />
+            <button id="uploadRealAudioBtn" type="button" class="px-2.5 py-1.5 sm:py-1 rounded-full bg-sky-600/20 hover:bg-sky-600/35 text-sky-300 border border-sky-500/40 text-[11px] font-semibold flex items-center gap-1.5 transition cursor-pointer" title="Carica una traccia reale (.wav, .mp3, .ogg) per questo quadro clinico">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              </svg>
+              <span id="uploadRealAudioLabel">Carica Traccia Reale</span>
+            </button>
+
+            <button id="removeRealAudioBtn" type="button" class="hidden px-2.5 py-1.5 sm:py-1 rounded-full bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-700/60 text-[11px] font-semibold transition cursor-pointer" title="Rimuovi la traccia reale salvata per questo quadro">
+              ✕ Rimuovi
+            </button>
+          </div>
+        </div>
+
+        <!-- Telemetria tracciato & stato file reale -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 text-[11px] font-mono-tabular">
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <span id="monitorScopeBadge" class="px-2 py-0.5 rounded bg-slate-800/90 text-amber-300 border border-slate-700">
+              Testina: Diaframma
+            </span>
+            <span id="monitorSpotBadge" class="px-2 py-0.5 rounded bg-slate-800/90 text-rose-300 border border-slate-700">
+              Focolaio: Mitralico
+            </span>
+            <span id="monitorCycleBadge" class="px-2 py-0.5 rounded bg-slate-800/90 text-cyan-300 border border-slate-700">
+              DIASTOLE
+            </span>
+          </div>
+          <span id="realAudioFileStatus" class="text-slate-400 truncate max-w-full sm:max-w-[310px]">
+            Sorgente: Modello Sintetico Emodinamico
+          </span>
+        </div>
+
+        <div class="relative rounded-xl overflow-hidden border border-slate-800 bg-[#060A14]">
+          <canvas id="oscilloscopeCanvas" class="w-full h-[225px] sm:h-[265px] block"></canvas>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 text-[11px] text-slate-400">
+          <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span> <span id="ecgLegendText">ECG Derivazione II</span></span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-rose-400 inline-block"></span> <span id="pcgLegendText">Fonocardiogramma (PCG)</span></span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2 rounded-full bg-sky-500/30 inline-block"></span> <span id="respLegendText">Onda Respiratoria</span></span>
+          </div>
+          <span id="monitorGainReadout" class="font-mono-tabular text-slate-300">Trasmissione focolaio: 100%</span>
+        </div>
+      </div>
+
+      <!-- CATALOGO QUADRI CLINICI SU MOBILE (posizionato subito sotto l'oscilloscopio per esplorazione rapida su iPhone) -->
+      <div id="mobileLibrarySlot" class="md:hidden"></div>
+
+      <!-- GRIGLIA INFERIORE: MAPPA TORACICA + SCHEDE DIDATTICHE -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+
+        <!-- MAPPA ANATOMICA DEI FOCOLAI & IRRADIAZIONI (5 col) -->
+        <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span id="thoraxMapHeading" class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Mappa Toracica &amp; Irradiazioni</span>
+            <span id="spotIntensityBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-[#BE123C] border border-rose-200">
+              Intensità 100%
+            </span>
+          </div>
+
+          <div class="w-full max-w-[295px] sm:max-w-[310px] mx-auto my-1">
+            <svg viewBox="0 0 340 355" class="w-full h-auto select-none">
+              <defs>
+                <linearGradient id="thoraxGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#F8FAFC"/>
+                  <stop offset="100%" stop-color="#EFF4F9"/>
+                </linearGradient>
+                <linearGradient id="heartFill" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#FECDD3" stop-opacity="0.72"/>
+                  <stop offset="100%" stop-color="#FDA4AF" stop-opacity="0.45"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Sagoma collo, spalle e torace -->
+              <path d="M136,14 L136,42 C110,48 64,62 48,76 C32,90 26,118 30,152 L44,338 L296,338 L310,152 C314,118 308,90 292,76 C276,62 230,48 204,42 L204,14"
+                    fill="url(#thoraxGrad)" stroke="#CBD5E1" stroke-width="2"/>
+
+              <!-- Vasi sovraortici / Carotidi -->
+              <path d="M158,108 L152,22 M176,108 L188,22" fill="none" stroke="#FCA5A5" stroke-width="3" stroke-dasharray="4 3" opacity="0.75"/>
+
+              <!-- Clavicole -->
+              <path d="M156,66 Q112,56 62,76" fill="none" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>
+              <path d="M184,66 Q228,56 278,76" fill="none" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>
+
+              <!-- Sterno -->
+              <path d="M161,72 L179,72 L182,98 L177,220 L170,238 L163,220 L158,98 Z"
+                    fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.4"/>
+              <line x1="158" y1="98" x2="182" y2="98" stroke="#64748B" stroke-width="1.4" stroke-dasharray="3 2"/>
+
+              <!-- Coste -->
+              <g stroke="#CBD5E1" stroke-width="2" fill="none" stroke-linecap="round">
+                <path d="M159,86 C125,84 92,94 78,108"/>
+                <path d="M159,108 C122,107 86,120 72,138"/>
+                <path d="M160,134 C122,134 84,150 70,170"/>
+                <path d="M161,160 C124,162 86,180 74,202"/>
+                <path d="M162,188 C126,192 92,212 82,236"/>
+                <path d="M181,86 C215,84 248,94 262,108"/>
+                <path d="M181,108 C218,107 254,120 268,138"/>
+                <path d="M180,134 C218,134 256,150 270,170"/>
+                <path d="M179,160 C216,162 254,180 266,202"/>
+                <path d="M178,188 C214,192 248,212 258,236"/>
+              </g>
+
+              <!-- Linea emiclaveare sinistra -->
+              <line x1="228" y1="64" x2="228" y2="275" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4 4"/>
+              <text id="svgMclLabel" x="232" y="272" font-size="8.5" fill="#64748b">Emiclaveare sn</text>
+
+              <!-- Silhouette Cuore -->
+              <path d="M164,112 C188,104 215,120 226,150 C236,178 234,212 222,223 C206,235 174,221 156,199 C142,181 144,132 164,112 Z"
+                    fill="url(#heartFill)" stroke="#FB7185" stroke-width="1.5"/>
+
+              <!-- Frecce irradiazione carotidea e ascellare sinistra -->
+              <g id="radCarotidArrow" opacity="0" class="transition-opacity duration-200">
+                <path d="M144,104 Q146,66 151,34" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-dasharray="4 3"/>
+                <polygon points="151,28 146,38 156,38" fill="#EF4444"/>
+                <text id="svgCarotidRadLabel" x="78" y="36" font-size="8.5" font-weight="700" fill="#B91C1C">Irrad. Carotidea</text>
+              </g>
+
+              <g id="radAxillaArrow" opacity="0" class="transition-opacity duration-200">
+                <path d="M234,212 Q268,204 294,182" fill="none" stroke="#E11D48" stroke-width="2.5" stroke-dasharray="4 3"/>
+                <polygon points="299,177 288,180 295,188" fill="#E11D48"/>
+                <text id="svgAxillaRadLabel" x="242" y="172" font-size="8.5" font-weight="700" fill="#BE123C">Ascella sn</text>
+              </g>
+
+              <text id="svgRightLabel" x="54" y="54" font-size="11" font-weight="800" fill="#64748B">DX</text>
+              <text id="svgLeftLabel" x="268" y="54" font-size="11" font-weight="800" fill="#64748B">SN</text>
+
+              <!-- 1. Carotide -->
+              <g class="thorax-spot cursor-pointer" data-spot="carotid">
+                <circle id="ring-carotid" cx="151" cy="38" r="12" fill="#EF4444" opacity="0" class="pointer-events-none"/>
+                <circle cx="151" cy="38" r="10" fill="#FFFFFF" stroke="#EF4444" stroke-width="2"/>
+                <text x="151" y="41" text-anchor="middle" font-size="8.5" font-weight="800" fill="#B91C1C">C</text>
+              </g>
+
+              <!-- 2. Focolaio Aortico -->
+              <g class="thorax-spot cursor-pointer" data-spot="aortic">
+                <circle id="ring-aortic" cx="144" cy="116" r="15" fill="#EF4444" opacity="0" class="pointer-events-none"/>
+                <circle cx="144" cy="116" r="12" fill="#FFFFFF" stroke="#EF4444" stroke-width="2.4"/>
+                <text x="144" y="120" text-anchor="middle" font-size="10" font-weight="800" fill="#B91C1C">A</text>
+              </g>
+
+              <!-- 3. Focolaio Polmonare -->
+              <g class="thorax-spot cursor-pointer" data-spot="pulmonic">
+                <circle id="ring-pulmonic" cx="196" cy="116" r="15" fill="#2563EB" opacity="0" class="pointer-events-none"/>
+                <circle cx="196" cy="116" r="12" fill="#FFFFFF" stroke="#2563EB" stroke-width="2.4"/>
+                <text x="196" y="120" text-anchor="middle" font-size="10" font-weight="800" fill="#1D4ED8">P</text>
+              </g>
+
+              <!-- 4. Punto di Erb -->
+              <g class="thorax-spot cursor-pointer" data-spot="erb">
+                <circle id="ring-erb" cx="196" cy="144" r="15" fill="#7C3AED" opacity="0" class="pointer-events-none"/>
+                <circle cx="196" cy="144" r="12" fill="#FFFFFF" stroke="#7C3AED" stroke-width="2.4"/>
+                <text x="196" y="148" text-anchor="middle" font-size="10" font-weight="800" fill="#6D28D9">E</text>
+              </g>
+
+              <!-- 5. Focolaio Tricuspidale -->
+              <g class="thorax-spot cursor-pointer" data-spot="tricuspid">
+                <circle id="ring-tricuspid" cx="192" cy="184" r="15" fill="#D97706" opacity="0" class="pointer-events-none"/>
+                <circle cx="192" cy="184" r="12" fill="#FFFFFF" stroke="#D97706" stroke-width="2.4"/>
+                <text x="192" y="188" text-anchor="middle" font-size="10" font-weight="800" fill="#B45309">T</text>
+              </g>
+
+              <!-- 6. Focolaio Mitralico -->
+              <g class="thorax-spot cursor-pointer" data-spot="mitral">
+                <circle id="ring-mitral" cx="228" cy="214" r="15" fill="#BE123C" opacity="0.65" class="spot-ring-active pointer-events-none"/>
+                <circle cx="228" cy="214" r="12.5" fill="#BE123C" stroke="#FFFFFF" stroke-width="2.4"/>
+                <text x="228" y="218" text-anchor="middle" font-size="10" font-weight="800" fill="#FFFFFF">M</text>
+              </g>
+
+              <!-- 7. Ascella Sinistra -->
+              <g class="thorax-spot cursor-pointer" data-spot="axilla">
+                <circle id="ring-axilla" cx="288" cy="188" r="12" fill="#E11D48" opacity="0" class="pointer-events-none"/>
+                <circle cx="288" cy="188" r="10" fill="#FFFFFF" stroke="#E11D48" stroke-width="2"/>
+                <text x="288" y="191" text-anchor="middle" font-size="8" font-weight="800" fill="#BE123C">Ax</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Pulsanti rapidi focolai con target touch >= 44px su mobile -->
+          <div class="grid grid-cols-5 gap-1.5 mt-1">
+            <button id="quickSpotAortic" type="button" data-spot="aortic" class="spot-quick-btn touch-target-mobile py-2 md:py-1.5 px-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer">Aortico</button>
+            <button id="quickSpotPulmonic" type="button" data-spot="pulmonic" class="spot-quick-btn touch-target-mobile py-2 md:py-1.5 px-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer">Polmon.</button>
+            <button id="quickSpotErb" type="button" data-spot="erb" class="spot-quick-btn touch-target-mobile py-2 md:py-1.5 px-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer">Erb</button>
+            <button id="quickSpotTricuspid" type="button" data-spot="tricuspid" class="spot-quick-btn touch-target-mobile py-2 md:py-1.5 px-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer">Tricusp.</button>
+            <button id="quickSpotMitral" type="button" data-spot="mitral" class="spot-quick-btn touch-target-mobile py-2 md:py-1.5 px-1 rounded-lg text-[11px] font-semibold border border-[#BE123C] bg-[#BE123C] text-white cursor-pointer">Mitralico</button>
+          </div>
+        </div>
+
+        <!-- PANNELLO DIDATTICO: SCHEDA CLINICA + QUIZ ALLA CIECA + CONFRONTO A/B (7 col) -->
+        <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
+              <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                <button id="tabInfoBtn" type="button" data-didactic-tab="info" class="didactic-tab-btn touch-target-mobile px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs cursor-pointer">
+                  Scheda Clinica
+                </button>
+                <button id="tabQuizBtn" type="button" data-didactic-tab="quiz" class="didactic-tab-btn touch-target-mobile px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">
+                  Modalità Quiz ("Alla Cieca")
+                </button>
+              </div>
+
+              <!-- Confronto Istantaneo A/B -->
+              <button id="abCompareBtn" type="button" class="touch-target-mobile px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 flex items-center gap-1.5 transition cursor-pointer" title="Alterna istantaneamente tra il reperto scelto e i toni normali S1-S2">
+                <span id="abDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span id="abBtnLabel">Confronta con Normale (S1-S2)</span>
+              </button>
+            </div>
+
+            <!-- VISTA 1: SCHEDA CLINICA STRUTTURATA -->
+            <div id="didactic-view-info" class="space-y-3">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span id="infoCatBadge" class="text-[11px] font-bold uppercase tracking-wider text-[#BE123C]">Toni Normali &amp; Sdoppiamenti</span>
+                    <span id="infoScopeRecBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                      Consigliato: Diaframma
+                    </span>
+                  </div>
+                  <h3 id="infoTitle" class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">Toni Cardiaci Normali (S1 - S2)</h3>
+                </div>
+                <span id="infoSpotBadge" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+                  Tutti i focolai
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <span id="lblTiming" class="font-bold text-slate-800 block mb-1">⏱️ Timing &amp; Morfologia</span>
+                  <span id="infoDescription" class="text-slate-600 leading-relaxed"></span>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <span id="lblRadiation" class="font-bold text-slate-800 block mb-1">📍 Focolaio &amp; Irradiazione</span>
+                  <span id="infoRadiation" class="text-slate-600 leading-relaxed"></span>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <span id="lblHemodynamics" class="font-bold text-slate-800 block mb-1">⚙️ Fisiopatologia ed Emodinamica</span>
+                  <span id="infoHemodynamics" class="text-slate-600 leading-relaxed"></span>
+                </div>
+                <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200/80">
+                  <span id="lblManeuvers" class="font-bold text-rose-950 block mb-1">🫁 Manovre Dinamiche &amp; Auscultazione</span>
+                  <span id="infoManeuvers" class="text-rose-900 leading-relaxed"></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- VISTA 2: MODALITÀ QUIZ ALLA CIECA -->
+            <div id="didactic-view-quiz" class="hidden space-y-3.5">
+              <div class="flex items-center justify-between bg-slate-900 text-white px-4 py-3 rounded-xl">
+                <div>
+                  <span id="quizBannerTitle" class="text-[11px] font-bold uppercase tracking-wider text-amber-400 block">Esame Obiettivo alla Cieca</span>
+                  <p id="quizBannerSub" class="text-xs text-slate-300 mt-0.5">Esplora i focolai, alterna Diaframma/Campana e usa Valsalva/respiro per identificare il reperto.</p>
+                </div>
+                <div class="flex items-center gap-3 shrink-0 ml-3">
+                  <div class="text-right">
+                    <span id="quizStreakLabel" class="text-[10px] uppercase text-slate-400 block">Serie</span>
+                    <span id="quizStreakDisplay" class="font-mono-tabular text-sm font-extrabold text-amber-400">🔥 0</span>
+                  </div>
+                  <div class="text-right border-l border-slate-700 pl-3">
+                    <span id="quizScoreLabel" class="text-[10px] uppercase text-slate-400 block">Punteggio</span>
+                    <span id="quizScoreDisplay" class="font-mono-tabular text-base font-extrabold text-emerald-400">0 / 0</span>
+                  </div>
+                </div>
+              </div>
+
+              <div id="quizOptionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+              <div id="quizResultBanner" class="hidden p-3 rounded-xl text-xs leading-relaxed border"></div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button id="quizHintBtn" type="button" class="touch-target-mobile px-3 py-2 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 cursor-pointer">
+                  💡 Suggerimento Focolaio e Timing
+                </button>
+                <button id="quizNextCaseBtn" type="button" class="touch-target-mobile px-4 py-2 rounded-lg text-xs font-semibold bg-[#BE123C] hover:bg-[#9F1239] text-white cursor-pointer">
+                  Prossimo Caso Clinico →
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="spotLiveNoteBar" class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+            <span id="spotLiveNoteText">Focolaio Mitralico (5° ICS sn): intensità relativa 100% per il quadro in esame.</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- COLONNA LIBRERIA DEI 17 QUADRI CLINICI (Desktop: sinistra | Mobile: posizionata sopra Mappa & Scheda) -->
+    <aside id="desktopLibrarySlot" class="order-2 md:order-1 md:col-span-5 lg:col-span-4">
+      <div id="libraryCardBox" class="bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col overflow-hidden">
+        <div class="p-3.5 sm:p-4 border-b border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 id="libraryHeading" class="text-xs font-extrabold uppercase tracking-wider text-slate-500">TONI &amp; SOFFI CARDIACI</h2>
+            <span id="conditionsCountBadge" class="text-xs font-semibold text-slate-500 tabular-nums">17 quadri clinici</span>
+          </div>
+
+          <!-- Barra di ricerca -->
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
+            </svg>
+            <input id="searchConditionInput" type="text" placeholder="Cerca reperto, soffio, segno clinico..." class="w-full pl-9 pr-3 py-2 md:py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#BE123C] focus:bg-white transition" />
+          </div>
+
+          <!-- Filtri categoria: strip orizzontale scorrevole su iPhone senza scrollbar visibile -->
+          <div id="categoryFilterBar" class="flex md:flex-wrap gap-1.5 overflow-x-auto md:overflow-visible no-scrollbar">
+            <button data-cat="all" class="cat-pill px-3 py-1.5 md:px-2.5 md:py-1 rounded-lg text-[11px] font-semibold bg-[#BE123C] text-white cursor-pointer shrink-0">Tutti</button>
+            <button data-cat="normal_splits" class="cat-pill px-3 py-1.5 md:px-2.5 md:py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer shrink-0">Toni Normali &amp; Sdoppiamenti</button>
+            <button data-cat="extra_tones" class="cat-pill px-3 py-1.5 md:px-2.5 md:py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer shrink-0">Toni Aggiunti</button>
+            <button data-cat="systolic" class="cat-pill px-3 py-1.5 md:px-2.5 md:py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer shrink-0">Soffi Sistolici</button>
+            <button data-cat="diastolic" class="cat-pill px-3 py-1.5 md:px-2.5 md:py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer shrink-0">Soffi Diastolici &amp; Continui</button>
+            <button data-cat="extracardiac" class="cat-pill px-3 py-1.5 md:px-2.5 md:py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer shrink-0">Extracardiaci</button>
+          </div>
+        </div>
+
+        <!-- Lista scorrevole card -->
+        <div id="conditionsListContainer" class="p-3 space-y-2 overflow-y-auto max-h-[340px] md:max-h-[calc(100vh-245px)]"></div>
+      </div>
+    </aside>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 0A. GENERAZIONE ICONA & MANIFEST PWA PER iOS / HOME SCREEN
+    // =========================================================================
+    (function setupIosPwaAssets() {
+      try {
+        const iconCanvas = document.createElement("canvas");
+        iconCanvas.width = 180;
+        iconCanvas.height = 180;
+        const ictx = iconCanvas.getContext("2d");
+        if (ictx) {
+          ictx.fillStyle = "#0B1120";
+          ictx.fillRect(0, 0, 180, 180);
+
+          // Cerchio cremisi centrale
+          const grad = ictx.createLinearGradient(0, 0, 180, 180);
+          grad.addColorStop(0, "#E11D48");
+          grad.addColorStop(1, "#9F1239");
+          ictx.fillStyle = grad;
+          ictx.beginPath();
+          ictx.arc(90, 90, 64, 0, Math.PI * 2);
+          ictx.fill();
+
+          // Tracciato PCG/ECG stilizzato bianco
+          ictx.strokeStyle = "#FFFFFF";
+          ictx.lineWidth = 7;
+          ictx.lineCap = "round";
+          ictx.lineJoin = "round";
+          ictx.beginPath();
+          ictx.moveTo(36, 94);
+          ictx.lineTo(62, 94);
+          ictx.lineTo(74, 58);
+          ictx.lineTo(90, 126);
+          ictx.lineTo(106, 68);
+          ictx.lineTo(118, 94);
+          ictx.lineTo(144, 94);
+          ictx.stroke();
+
+          const iconDataUrl = iconCanvas.toDataURL("image/png");
+          const appleLink = document.getElementById("appleTouchIconLink");
+          if (appleLink) appleLink.href = iconDataUrl;
+
+          const manifest = {
+            name: "CardioSound Studio by LZ",
+            short_name: "CardioSound LZ",
+            description: "Simulatore Semeiologico di Auscultazione Cardiaca (PCG + ECG)",
+            start_url: ".",
+            display: "standalone",
+            background_color: "#0B1120",
+            theme_color: "#0B1120",
+            icons: [
+              { src: iconDataUrl, sizes: "180x180", type: "image/png" }
+            ]
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+          const manifestUrl = URL.createObjectURL(blob);
+          const manifestLink = document.getElementById("webManifestLink");
+          if (manifestLink) manifestLink.href = manifestUrl;
+        }
+      } catch (e) {
+        console.warn("PWA asset setup skipped:", e);
+      }
+    })();
+
+    // =========================================================================
+    // 0B. DIZIONARIO BILINGUE (IT / EN)
+    // =========================================================================
+    const I18N = {
+      it: {
+        docTitle: "CardioSound Studio by LZ — Simulatore Auscultazione Cardiaca (PCG + ECG)",
+        appSubtitle: "Simulatore Semeiologico di Auscultazione Cardiaca",
+        pwaBannerTitle: "Installa CardioSound Studio su iPhone",
+        pwaBannerSub: "Usala a schermo intero come app nativa",
+        pwaInstallBtn: "Installa",
+        pwaStep1: 'Tocca l\'icona <strong>Condividi</strong> (quadrato con freccia verso l\'alto) nella barra di Safari.',
+        pwaStep2: 'Scorri e seleziona <strong>"Aggiungi alla schermata Home"</strong>.',
+        play: "Avvia / Riproduci",
+        pause: "Metti in Pausa",
+        stopBreath: "Pausa Respiro",
+        resumeBreath: "Riprendi Respiro",
+        respAuto: "Respiro Automatico",
+        respInsp: "Inspirazione",
+        respExp: "Espirazione",
+        respApnea: "Apnea",
+        valsalva: "Valsalva",
+        pillValsalva: "Manovra Valsalva",
+        pillApnea: "Apnea",
+        pillInsp: "Inspirazione",
+        pillExp: "Espirazione",
+        diaphragm: "Diaframma",
+        diaphragmTitle: "Diaframma (Alta freq. 100-600 Hz)",
+        bell: "Campana",
+        bellTitle: "Campana (Bassa freq. 30-150 Hz)",
+        hrLabel: "FC:",
+        velLabel: "Vel:",
+        libraryHeading: "TONI & SOFFI CARDIACI",
+        searchPlaceholder: "Cerca reperto, soffio, segno clinico...",
+        countLabel: n => `${n} quadri clinici`,
+        cats: {
+          all: "Tutti",
+          normal_splits: "Toni Normali & Sdoppiamenti",
+          extra_tones: "Toni Aggiunti",
+          systolic: "Soffi Sistolici",
+          diastolic: "Soffi Diastolici & Continui",
+          extracardiac: "Extracardiaci"
+        },
+        monitorTitle: "Monitor Sincronizzato ECG (DII) + PCG",
+        sourceSynth: "Sintesi Dinamica",
+        sourceReal: "Audio Reale",
+        uploadReal: "Carica Traccia Reale",
+        removeReal: "✕ Rimuovi",
+        scopeBadge: mode => `Testina: ${mode === "diaphragm" ? "Diaframma" : "Campana"}`,
+        spotBadge: shortName => `Focolaio: ${shortName}`,
+        systole: "SISTOLE",
+        diastole: "DIASTOLE",
+        ecgLegend: "ECG Derivazione II",
+        pcgLegendSynth: "Fonocardiogramma (PCG)",
+        pcgLegendReal: "Waveform PCG Reale (Live AnalyserNode)",
+        respLegend: "Onda Respiratoria",
+        gainReadout: pct => `Trasmissione focolaio: ${pct}%`,
+        sourceStatusSynth: "Sorgente: Modello Sintetico Emodinamico",
+        sourceStatusSynthWithReal: name => `Sintesi attiva • Traccia reale salvata (${name})`,
+        sourceStatusReal: (name, dur) => `Audio Reale: ${name}${dur > 0 ? ` (${dur.toFixed(1)}s)` : ""}`,
+        sourceDecoding: "Decodifica e salvataggio in corso...",
+        sourceError: "Errore formato audio non supportato",
+        liveWaveformBanner: "WAVEFORM PCG REALE (FILTRO TESTINA ATTIVO)",
+        thoraxHeading: "Mappa Toracica & Irradiazioni",
+        intensityBadge: pct => `Intensità ${pct}%`,
+        svgMcl: "Emiclaveare sn",
+        svgCarotidRad: "Irrad. Carotidea",
+        svgAxillaRad: "Ascella sn",
+        svgRight: "DX",
+        svgLeft: "SN",
+        quickSpots: { aortic: "Aortico", pulmonic: "Polmon.", erb: "Erb", tricuspid: "Tricusp.", mitral: "Mitralico" },
+        tabInfo: "Scheda Clinica",
+        tabQuiz: 'Modalità Quiz ("Alla Cieca")',
+        abCompare: "Confronta con Normale (S1-S2)",
+        abReturn: "Torna alla Patologia Selezionata",
+        recScope: s => `Consigliato: ${s}`,
+        lblTiming: "⏱️ Timing & Morfologia",
+        lblRadiation: "📍 Focolaio & Irradiazione",
+        lblHemodynamics: "⚙️ Fisiopatologia ed Emodinamica",
+        lblManeuvers: "🫁 Manovre Dinamiche & Auscultazione",
+        quizBannerTitle: "Esame Obiettivo alla Cieca",
+        quizBannerSub: "Esplora i focolai, alterna Diaframma/Campana e usa Valsalva/respiro per identificare il reperto.",
+        quizStreak: "Serie",
+        quizScore: "Punteggio",
+        quizHintBtn: "💡 Suggerimento Focolaio e Timing",
+        quizNextBtn: "Prossimo Caso Clinico →",
+        quizReservedTitle: idx => `Caso Clinico Riservato #${idx}`,
+        quizReservedSub: "Modalità Quiz alla cieca attiva",
+        quizCorrect: "✓ Diagnosi Corretta!",
+        quizWrong: title => `✕ Risposta Errata — Reperto: ${title}`,
+        quizHintText: (spot, scope, timing) => `<strong>Suggerimento:</strong> ausculta sul <em>${spot}</em> con testina <em>${scope}</em>. Timing: ${timing}`,
+        savedTrackBadge: "● Traccia Reale Salvata",
+        liveNote: (spotName, pct) => `${spotName}: intensità relativa ${pct}% per il quadro in esame.`,
+        lblSystolicMurmur: "Soffio Sistolico",
+        lblDiastolicMurmur: "Soffio Diastolico",
+        lblContinuousMurmur: "Soffio Continuo"
+      },
+      en: {
+        docTitle: "CardioSound Studio by LZ — Cardiac Auscultation Simulator (PCG + ECG)",
+        appSubtitle: "Semiological Cardiac Auscultation Simulator",
+        pwaBannerTitle: "Install CardioSound Studio on iPhone",
+        pwaBannerSub: "Use full-screen as a native Home Screen app",
+        pwaInstallBtn: "Install",
+        pwaStep1: 'Tap the <strong>Share</strong> icon (square with upward arrow) in Safari\'s toolbar.',
+        pwaStep2: 'Scroll down and tap <strong>"Add to Home Screen"</strong>.',
+        play: "Play / Start",
+        pause: "Pause",
+        stopBreath: "Pause Breath",
+        resumeBreath: "Resume Breath",
+        respAuto: "Automatic Breathing",
+        respInsp: "Inspiration",
+        respExp: "Expiration",
+        respApnea: "Apnea",
+        valsalva: "Valsalva",
+        pillValsalva: "Valsalva Maneuver",
+        pillApnea: "Apnea",
+        pillInsp: "Inspiration",
+        pillExp: "Expiration",
+        diaphragm: "Diaphragm",
+        diaphragmTitle: "Diaphragm (High freq. 100-600 Hz)",
+        bell: "Bell",
+        bellTitle: "Bell (Low freq. 30-150 Hz)",
+        hrLabel: "HR:",
+        velLabel: "Spd:",
+        libraryHeading: "HEART SOUNDS & MURMURS",
+        searchPlaceholder: "Search finding, murmur, clinical sign...",
+        countLabel: n => `${n} clinical findings`,
+        cats: {
+          all: "All",
+          normal_splits: "Normal & Splits",
+          extra_tones: "Extra Sounds",
+          systolic: "Systolic Murmurs",
+          diastolic: "Diastolic & Continuous",
+          extracardiac: "Extracardiac"
+        },
+        monitorTitle: "Synchronized ECG (Lead II) + PCG Monitor",
+        sourceSynth: "Dynamic Synthesis",
+        sourceReal: "Real Audio",
+        uploadReal: "Upload Real Track",
+        removeReal: "✕ Remove",
+        scopeBadge: mode => `Chestpiece: ${mode === "diaphragm" ? "Diaphragm" : "Bell"}`,
+        spotBadge: shortName => `Area: ${shortName}`,
+        systole: "SYSTOLE",
+        diastole: "DIASTOLE",
+        ecgLegend: "ECG Lead II",
+        pcgLegendSynth: "Phonocardiogram (PCG)",
+        pcgLegendReal: "Live Real PCG Waveform (AnalyserNode)",
+        respLegend: "Respiratory Wave",
+        gainReadout: pct => `Area transmission: ${pct}%`,
+        sourceStatusSynth: "Source: Dynamic Hemodynamic Synthesis",
+        sourceStatusSynthWithReal: name => `Synthesis active • Saved real track (${name})`,
+        sourceStatusReal: (name, dur) => `Real Audio: ${name}${dur > 0 ? ` (${dur.toFixed(1)}s)` : ""}`,
+        sourceDecoding: "Decoding and saving track...",
+        sourceError: "Unsupported audio file format",
+        liveWaveformBanner: "LIVE REAL PCG WAVEFORM (CHESTPIECE FILTER ACTIVE)",
+        thoraxHeading: "Thoracic Map & Radiations",
+        intensityBadge: pct => `Intensity ${pct}%`,
+        svgMcl: "Left MCL",
+        svgCarotidRad: "Carotid Rad.",
+        svgAxillaRad: "Left Axilla",
+        svgRight: "R",
+        svgLeft: "L",
+        quickSpots: { aortic: "Aortic", pulmonic: "Pulmon.", erb: "Erb", tricuspid: "Tricusp.", mitral: "Mitral" },
+        tabInfo: "Clinical Sheet",
+        tabQuiz: 'Quiz Mode ("Blind Test")',
+        abCompare: "Compare with Normal (S1-S2)",
+        abReturn: "Back to Selected Finding",
+        recScope: s => `Recommended: ${s}`,
+        lblTiming: "⏱️ Timing & Morphology",
+        lblRadiation: "📍 Auscultatory Area & Radiation",
+        lblHemodynamics: "⚙️ Pathophysiology & Hemodynamics",
+        lblManeuvers: "🫁 Dynamic Maneuvers & Auscultation",
+        quizBannerTitle: "Blind Clinical Auscultation Quiz",
+        quizBannerSub: "Explore thoracic areas, toggle Diaphragm/Bell, and use Valsalva/respiration to identify the finding.",
+        quizStreak: "Streak",
+        quizScore: "Score",
+        quizHintBtn: "💡 Area & Timing Hint",
+        quizNextBtn: "Next Clinical Case →",
+        quizReservedTitle: idx => `Blind Clinical Case #${idx}`,
+        quizReservedSub: "Blind quiz mode active",
+        quizCorrect: "✓ Correct Diagnosis!",
+        quizWrong: title => `✕ Incorrect — Finding: ${title}`,
+        quizHintText: (spot, scope, timing) => `<strong>Hint:</strong> listen at the <em>${spot}</em> using the <em>${scope}</em>. Timing: ${timing}`,
+        savedTrackBadge: "● Saved Real Track",
+        liveNote: (spotName, pct) => `${spotName}: relative intensity ${pct}% for current finding.`,
+        lblSystolicMurmur: "Systolic Murmur",
+        lblDiastolicMurmur: "Diastolic Murmur",
+        lblContinuousMurmur: "Continuous Murmur"
+      }
+    };
+
+    // =========================================================================
+    // 1. DEFINIZIONE FOCOLAI ANATOMICI (BILINGUE)
+    // =========================================================================
+    const SPOTS = {
+      aortic: { id: "aortic", name: { it: "Focolaio Aortico (2° ICS dx)", en: "Aortic Area (2nd RICS)" }, short: { it: "Aortico", en: "Aortic" }, color: "#EF4444", pitchMult: 1.08 },
+      pulmonic: { id: "pulmonic", name: { it: "Focolaio Polmonare (2° ICS sn)", en: "Pulmonic Area (2nd LICS)" }, short: { it: "Polmonare", en: "Pulmonic" }, color: "#2563EB", pitchMult: 1.04 },
+      erb: { id: "erb", name: { it: "Punto di Erb (3° ICS sn)", en: "Erb's Point (3rd LICS)" }, short: { it: "Punto di Erb", en: "Erb's Point" }, color: "#7C3AED", pitchMult: 1.06 },
+      tricuspid: { id: "tricuspid", name: { it: "Focolaio Tricuspidale (4° ICS sn)", en: "Tricuspid Area (4th LICS)" }, short: { it: "Tricuspidale", en: "Tricuspid" }, color: "#D97706", pitchMult: 0.94 },
+      mitral: { id: "mitral", name: { it: "Focolaio Mitralico / Apice (5° ICS sn)", en: "Mitral Area / Apex (5th LICS)" }, short: { it: "Mitralico", en: "Mitral" }, color: "#BE123C", pitchMult: 0.88 },
+      carotid: { id: "carotid", name: { it: "Carotide Destra (Irradiazione)", en: "Right Carotid (Radiation)" }, short: { it: "Carotide", en: "Carotid" }, color: "#EF4444", pitchMult: 1.12 },
+      axilla: { id: "axilla", name: { it: "Ascella Sinistra (Irradiazione)", en: "Left Axilla (Radiation)" }, short: { it: "Ascella Sn", en: "Left Axilla" }, color: "#E11D48", pitchMult: 0.90 }
+    };
+
+    // =========================================================================
+    // 2. LIBRERIA COMPLETA DEI 17 QUADRI CLINICI SEMEIOLOGICI (IT / EN)
+    // =========================================================================
+    const CONDITIONS = [
+      {
+        id: "normal",
+        title: { it: "Toni Cardiaci Normali (S1 - S2)", en: "Normal Heart Sounds (S1 - S2)" },
+        category: "normal_splits",
+        categoryLabel: { it: "Toni Normali & Sdoppiamenti", en: "Normal & Splits" },
+        bestSpot: "mitral",
+        bestSpotLabel: { it: "Tutti i focolai", en: "All precordial areas" },
+        recommendedScope: { it: "Diaframma", en: "Diaphragm" },
+        timingHint: { it: "S1 protosistolico ('lub'), S2 telesistolico ('dub'), diastole silente.", en: "Early systolic S1 ('lub'), end-systolic S2 ('dub'), silent diastole." },
+        description: {
+          it: "Ritmo cardiaco fisiologico con S1 ('lub') all'inizio della sistole e S2 ('dub') alla chiusura delle valvole semilunari, con lieve sdoppiamento fisiologico di S2 in inspirazione.",
+          en: "Physiologic cardiac rhythm with S1 ('lub') at onset of systole and S2 ('dub') at semilunar valve closure, showing subtle physiologic splitting of S2 during inspiration."
+        },
+        hemodynamics: {
+          it: "S1 origina dalla chiusura delle valvole mitrale e tricuspide; S2 dalla chiusura delle valvole aortica (A2) e polmonare (P2).",
+          en: "S1 arises from mitral and tricuspid valve closure; S2 arises from aortic (A2) and pulmonic (P2) valve closure."
+        },
+        radiation: {
+          it: "S1 più intenso all'apice; S2 predominante sui focolai della base (aortico e polmonare).",
+          en: "S1 is loudest at the apex; S2 predominates at the base (aortic and pulmonic areas)."
+        },
+        maneuvers: {
+          it: "In inspirazione profonda il ritardo di P2 aumenta lievemente lo spazio A2-P2, che si fonde in espirazione.",
+          en: "Deep inspiration delays P2 slightly widening the A2-P2 interval, which fuses during expiration."
+        },
+        spotGains: { aortic: 0.85, pulmonic: 0.85, erb: 0.90, tricuspid: 0.95, mitral: 1.00, carotid: 0.25, axilla: 0.20 },
+        sound: { s1: 1.0, a2: 0.95, p2: 0.85, splitBaseMs: 8, splitInspMs: 36 }
+      },
+      {
+        id: "s2_phys_split",
+        title: { it: "Sdoppiamento Fisiologico di S2", en: "Physiologic Splitting of S2" },
+        category: "normal_splits",
+        categoryLabel: { it: "Toni Normali & Sdoppiamenti", en: "Normal & Splits" },
+        bestSpot: "pulmonic",
+        bestSpotLabel: { it: "Focolaio Polmonare", en: "Pulmonic Area" },
+        recommendedScope: { it: "Diaframma", en: "Diaphragm" },
+        timingHint: { it: "Separazione A2–P2 udibile in inspirazione, fusione in espirazione.", en: "Audible A2–P2 separation during inspiration, single S2 on expiration." },
+        description: {
+          it: "Separazione udibile delle componenti A2 e P2 durante l'inspirazione, con fusione in un singolo tono S2 in espirazione.",
+          en: "Audible separation of A2 and P2 components during inspiration, fusing into a single S2 sound on expiration."
+        },
+        hemodynamics: {
+          it: "L'inspirazione aumenta il ritorno venoso destro prolungando l'eiezione polmonare (ritardo di P2) e riduce il ritorno sinistro anticipando A2.",
+          en: "Inspiration increases right venous return prolonging RV ejection (delayed P2) while reducing LV return (earlier A2)."
+        },
+        radiation: {
+          it: "Massimo sul focolaio polmonare (2° spazio intercostale sinistro).",
+          en: "Best heard at the pulmonic area (2nd left intercostal space)."
+        },
+        maneuvers: {
+          it: "Confronta 'Inspirazione' (sdoppiamento netto A2-P2) ed 'Espirazione' (tono unico).",
+          en: "Compare 'Inspiration' (clear A2-P2 split) against 'Expiration' (single S2)."
+        },
+        spotGains: { aortic: 0.65, pulmonic: 1.00, erb: 0.65, tricuspid: 0.40, mitral: 0.22, carotid: 0.15, axilla: 0.10 },
+        sound: { s1: 0.90, a2: 1.0, p2: 0.95, splitBaseMs: 10, splitInspMs: 54 }
+      },
+      {
+        id: "s2_fixed_split",
+        title: { it: "Sdoppiamento Fisso di S2 (DIA)", en: "Fixed Splitting of S2 (ASD)" },
+        category: "normal_splits",
+        categoryLabel: { it: "Toni Normali & Sdoppiamenti", en: "Normal & Splits" },
+        bestSpot: "pulmonic",
+        bestSpotLabel: { it: "Focolaio Polmonare", en: "Pulmonic Area" },
+        recommendedScope: { it: "Diaframma", en: "Diaphragm" },
+        timingHint: { it: "Intervallo A2–P2 ampio e costante in entrambe le fasi respiratorie.", en: "Wide, constant A2–P2 interval across both inspiration and expiration." },
+        description: {
+          it: "Sdoppiamento ampio e costante di S2 che non varia tra inspirazione ed espirazione, classico del Difetto del Setto Interatriale (DIA).",
+          en: "Wide, persistent splitting of S2 that does not vary with respiration, hallmark of an Atrial Septal Defect (ASD)."
+        },
+        hemodynamics: {
+          it: "Lo shunt sinistro-destro atriale mantiene costantemente elevato il riempimento destro in entrambe le fasi respiratorie.",
+          en: "Left-to-right atrial shunting maintains chronically overloaded right ventricular volume regardless of respiratory phase."
+        },
+        radiation: {
+          it: "Focolaio polmonare (2° spazio intercostale sinistro).",
+          en: "Pulmonic area (2nd left intercostal space)."
+        },
+        maneuvers: {
+          it: "L'intervallo A2-P2 resta invariato passando da inspirazione ad espirazione.",
+          en: "The A2-P2 interval remains fixed between inspiration and expiration."
+        },
+        spotGains: { aortic: 0.62, pulmonic: 1.00, erb: 0.68, tricuspid: 0.48, mitral: 0.25, carotid: 0.12, axilla: 0.10 },
+        sound: { s1: 0.90, a2: 1.0, p2: 1.0, splitBaseMs: 52, splitInspMs: 54 }
+      },
+      {
+        id: "s3",
+        title: { it: "Terzo Tono (S3 - Galoppo Ventricolare)", en: "Third Heart Sound (S3 - Ventricular Gallop)" },
+        category: "extra_tones",
+        categoryLabel: { it: "Toni Aggiunti", en: "Extra Sounds" },
+        bestSpot: "mitral",
+        bestSpotLabel: { it: "Focolaio Mitralico (Campana)", en: "Mitral Area (Bell)" },
+        recommendedScope: { it: "Campana", en: "Bell" },
+        timingHint: { it: "Tono protodiastolico grave (130–160 ms dopo S2), cadenza 'Ken-tuc-ky'.", en: "Low-pitched early diastolic sound (130–160 ms after S2), 'Ken-tuc-ky' cadence." },
+        description: {
+          it: "Tono protodiastolico grave a bassa frequenza che crea la cadenza 'Ken-tuc-ky'. Fisiologico nei giovani, patologico da sovraccarico o disfunzione sistolica.",
+          en: "Low-frequency early diastolic sound creating a 'Ken-tuc-ky' cadence. Physiologic in youth/athletes, pathologic in volume overload or systolic heart failure."
+        },
+        hemodynamics: {
+          it: "Decelerazione improvvisa del flusso ematico durante il riempimento ventricolare rapido in un ventricolo dilatato o cedevole.",
+          en: "Sudden deceleration of blood flow during rapid early ventricular filling into a dilated or compliant ventricle."
+        },
+        radiation: {
+          it: "Circoscritto all'apice cardiaco (focolaio mitralico).",
+          en: "Localized to the cardiac apex (mitral area)."
+        },
+        maneuvers: {
+          it: "Usa la CAMPANA sull'apice per esaltare le basse frequenze protodiastoliche.",
+          en: "Use the BELL at the apex to accentuate low-frequency early diastolic vibrations."
+        },
+        spotGains: { aortic: 0.10, pulmonic: 0.10, erb: 0.25, tricuspid: 0.35, mitral: 1.00, carotid: 0.05, axilla: 0.18 },
+        sound: { s1: 0.95, a2: 0.85, p2: 0.80, s3: 1.0 }
+      },
+      {
+        id: "s4",
+        title: { it: "Quarto Tono (S4 - Galoppo Atriale)", en: "Fourth Heart Sound (S4 - Atrial Gallop)" },
+        category: "extra_tones",
+        categoryLabel: { it: "Toni Aggiunti", en: "Extra Sounds" },
+        bestSpot: "mitral",
+        bestSpotLabel: { it: "Focolaio Mitralico (Campana)", en: "Mitral Area (Bell)" },
+        recommendedScope: { it: "Campana", en: "Bell" },
+        timingHint: { it: "Tono telediastolico presistolico grave subito prima di S1 ('Ten-nes-see').", en: "Low-pitched late diastolic sound just prior to S1 ('Ten-nes-see')." },
+        description: {
+          it: "Tono telediastolico grave subito prima di S1 ('Ten-nes-see'), espressione di ridotta compliance ventricolare (ipertrofia concentrica, cardiopatia ischemica).",
+          en: "Low-pitched late diastolic sound immediately before S1 ('Ten-nes-see'), reflecting decreased ventricular compliance (LVH, ischemia)."
+        },
+        hemodynamics: {
+          it: "Contrazione atriale vigorosa contro un ventricolo rigido; assente in fibrillazione atriale.",
+          en: "Forceful atrial contraction against a stiff, non-compliant ventricle; absent in atrial fibrillation."
+        },
+        radiation: {
+          it: "Localizzato all'apice cardiaco (focolaio mitralico).",
+          en: "Localized to the cardiac apex (mitral area)."
+        },
+        maneuvers: {
+          it: "Seleziona la CAMPANA per percepire il tono grave presistolico.",
+          en: "Select the BELL to hear the low-frequency presystolic gallop."
+        },
+        spotGains: { aortic: 0.10, pulmonic: 0.10, erb: 0.24, tricuspid: 0.32, mitral: 1.00, carotid: 0.05, axilla: 0.15 },
+        sound: { s1: 0.95, a2: 0.85, p2: 0.80, s4: 1.0 }
+      },
+      {
+        id: "summation_gallop",
+        title: { it: "Galoppo di Sommazione (S3 + S4)", en: "Summation Gallop (S3 + S4)" },
+        category: "extra_tones",
+        categoryLabel: { it: "Toni Aggiunti", en: "Extra Sounds" },
+        bestSpot: "mitral",
+        bestSpotLabel: { it: "Focolaio Mitralico (Campana)", en: "Mitral Area (Bell)" },
+        recommendedScope: { it: "Campana", en: "Bell" },
+        timingHint: { it: "Presenza combinata di S3 protodiastolico e S4 presistolico che si fondono in tachicardia.", en: "Combined early diastolic S3 and presystolic S4 that fuse during tachycardia." },
+        description: {
+          it: "Coesistenza di S3 e S4 che, in presenza di tachicardia (>100 bpm), tendono a ravvicinarsi e fondersi in un galoppo diastolico intenso.",
+          en: "Coexistence of both S3 and S4 which merge into a single prominent mid-diastolic gallop during tachycardia (>100 bpm)."
+        },
+        hemodynamics: {
+          it: "Combinazione di riempimento rapido patologico e contrazione atriale energica in ventricolo disfunzionante.",
+          en: "Combination of abnormal rapid filling and vigorous atrial kick in a failing, stiff ventricle."
+        },
+        radiation: {
+          it: "Apice cardiaco e margine sternale inferiore sinistro.",
+          en: "Cardiac apex and lower left sternal border."
+        },
+        maneuvers: {
+          it: "Aumenta la FC oltre 105 bpm per osservare il ravvicinamento tra S3 ed S4.",
+          en: "Increase HR above 105 bpm to observe S3 and S4 converging."
+        },
+        spotGains: { aortic: 0.12, pulmonic: 0.12, erb: 0.30, tricuspid: 0.42, mitral: 1.00, carotid: 0.05, axilla: 0.20 },
+        sound: { s1: 0.95, a2: 0.85, p2: 0.80, s3: 0.95, s4: 0.95 }
+      },
+      {
+        id: "aortic_stenosis",
+        title: { it: "Stenosi Aortica", en: "Aortic Stenosis" },
+        category: "systolic",
+        categoryLabel: { it: "Soffi Sistolici", en: "Systolic Murmurs" },
+        bestSpot: "aortic",
+        bestSpotLabel: { it: "Focolaio Aortico", en: "Aortic Area" },
+        recommendedScope: { it: "Diaframma", en: "Diaphragm" },
+        timingHint: { it: "Soffio mesosistolico eiettivo in crescendo-decrescendo ('a diamante') con A2 ridotto.", en: "Harsh midsystolic crescendo-decrescendo ('diamond-shaped') ejection murmur with diminished A2." },
+        description: {
+          it: "Soffio mesosistolico rude da eiezione, con andamento in crescendo-decrescendo ('a diamante'), separato da S1 e con A2 ridotto o attenuato.",
+          en: "Harsh midsystolic ejection murmur with a crescendo-decrescendo ('diamond') envelope, separated from S1 and accompanied by a soft/delayed A2."
+        },
+        hemodynamics: {
+          it: "Turbolenza sistolica ad alta velocità attraverso una valvola aortica stenotica con gradiente pressorio ventricolo sinistro–aorta.",
+          en: "High-velocity systolic turbulent flow across a narrowed aortic valve creating a significant LV-to-aorta pressure gradient."
+        },
+        radiation: {
+          it: "Massimo al 2° spazio intercostale destro con irradiazione tipica verso le carotidi (C).",
+          en: "Loudest at the 2nd right intercostal space with classic radiation to the carotid arteries (C)."
+        },
+        maneuvers: {
+          it: "Con la manovra di Valsalva il ridotto ritorno venoso diminuisce l'intensità del soffio.",
+          en: "During the Valsalva maneuver, reduced venous return decreases murmur intensity."
+        },
+        radCarotid: true,
+        spotGains: { aortic: 1.00, pulmonic: 0.52, erb: 0.65, tricuspid: 0.28, mitral: 0.16, carotid: 0.72, axilla: 0.08 },
+        sound: {
+          s1: 0.85, a2: 0.35, p2: 0.75,
+          murmur: { phase: "systolic", shape: "diamond", freq: 340, q: 2.1, gain: 0.95 }
+        }
+      },
+      {
+        id: "pulmonic_stenosis",
+        title: { it: "Stenosi Polmonare", en: "Pulmonic Stenosis" },
+        category: "systolic",
+        categoryLabel: { it: "Soffi Sistolici", en: "Systolic Murmurs" },
+        bestSpot: "pulmonic",
+        bestSpotLabel: { it: "Focolaio Polmonare", en: "Pulmonic Area" },
+        recommendedScope: { it: "Diaframma", en: "Diaphragm" },
+        timingHint: { it: "Soffio mesosistolico eiettivo a diamante sul 2° ICS sn con P2 ritardato e attenuato.", en: "Midsystolic diamond-shaped ejection murmur at 2nd LICS with delayed, soft P2." },
+        description: {
+          it: "Soffio mesosistolico eiettivo a diamante sul 2° spazio intercostale sinistro con P2 ritardato e attenuato.",
+          en: "Midsystolic crescendo-decrescendo ejection murmur at the 2nd left intercostal space with delayed and attenuated P2."
+        },
+        hemodynamics: {
+          it: "Ostruzione al tratto di efflusso del ventricolo destro a livello valvolare polmonare.",
+          en: "Right ventricular outflow obstruction at the pulmonic valve prolonging RV systole."
+        },
+        radiation: {
+          it: "Focolaio polmonare (2° ICS sn) e regione sottoclaveare sinistra; non irradia alle carotidi.",
+          en: "Pulmonic area (2nd LICS) and left infraclavicular region; does not radiate to the carotids."
+        },
+        maneuvers: {
+          it: "Aumenta leggermente in inspirazione (aumento ritorno venoso destro); esplora il focolaio polmonare (P).",
+          en: "Increases slightly on inspiration (augmented right venous return); best heard at pulmonic area (P)."
+        },
+        spotGains: { aortic: 0.44, pulmonic: 1.00, erb: 0.64, tricuspid: 0.35, mitral: 0.15, carotid: 0.10, axilla: 0.08 },
+        sound: {
+          s1: 0.88, a2: 0.85, p2: 0.38, splitBaseMs: 36, splitInspMs: 56,
+          murmur: { phase: "systolic", shape: "diamond", freq: 365, q: 2.1, gain: 0.90 }
+        }
+      },
+      {
+        id: "hocm",
+        title: { it: "Cardiomiopatia Ipertrofica Ostruttiva (HOCM)", en: "Hypertrophic Obstructive Cardiomyopathy (HOCM)" },
+        category: "systolic",
+        categoryLabel: { it: "Soffi Sistolici", en: "Systolic Murmurs" },
+        bestSpot: "erb",
+        bestSpotLabel: { it: "Margine Sternale Sn", en: "Left Sternal Border" },
+        recommendedScope: { it: "Diaframma", en: "Diaphragm" },
+        timingHint: { it: "Soffio mesosistolico eiettivo a diamante che si intensifica con la manovra di Valsalva.", en: "Midsystolic diamond-shaped ejection murmur that intensifies during the Valsalva maneuver." },
+        description: {
+          it: "Soffio mesosistolico eiettivo che aumenta con la manovra di Valsalva e non irradia alle carotidi.",
+          en: "Midsystolic ejection murmur that paradoxically increases with the Valsalva maneuver and spares the carotid arteries."
+        },
+        hemodynamics: {
+          it: "Ostruzione dinamica del tratto di efflusso ventricolare sinistro accentuata dalla riduzione del volume ventricolare.",
+          en: "Dynamic left ventricular outflow tract obstruction worsened by reduced LV cavity volume."
+        },
+        radiation: {
+          it: "Margine sternale sinistro e apice; risparmia le carotidi.",
+          en: "Left sternal border and apex; does not radiate to the carotids."
+        },
+        maneuvers: {
+          it: "Attiva 'Valsalva' per osservare l'aumento dinamico del soffio (risposta opposta alla stenosi aortica).",
+          en: "Activate 'Valsalva' to observe dynamic murmur amplification (opposite to aortic stenosis)."
+        },
+        spotGains: { aortic: 0.45, pulmonic: 0.42, erb: 1.00, tricuspid: 0.82, mitral: 0.65, carotid: 0.12, axilla: 0.18 },
+        sound: {
+          s1: 0.90, a2: 0.85, p2: 0.85,
+          murmur: { phase: "systolic", shape: "diamond", freq: 360, q: 2.0, gain: 0.82, valsalvaBoost: true }
+        }
+      },
+      {
+        id: "mitral_regurg",
+        title: { it: "Insufficienza Mitralica", en: "Mitral Regurgitation" },
+        category: "systolic",
+        categoryLabel: { it: "Soffi Sistolici", en: "Systolic Murmurs" },
+        bestSpot: "mitral",
+        bestSpotLabel: { it: "Focolaio Mitralico", en: "Mitral Area" },
+        recommendedScope: { it: "Diaframma", en: "Diaphragm" },
+        timingHint: { it: "Soffio olosistolico a banda uniforme ('a getto di vapore') da S1 fino a S2.", en: "Holosystolic plateau ('blowing') murmur extending uniformly from S1 to S2." },
+        description: {
+          it: "Soffio olosistolico a banda uniforme ('a getto di vapore'), dolce e ad alta frequenza, da S1 fino a S2.",
+          en: "High-pitched, blowing holosystolic plateau murmur extending uniformly from S1 through S2."
+        },
+        hemodynamics: {
+          it: "Rigurgito sistolico dal ventricolo sinistro all'atrio sinistro lungo tutta la durata della sistole ventricolare.",
+          en: "Systolic regurgitation from the left ventricle into the low-pressure left atrium throughout systole."
+        },
+        radiation: {
+          it: "Apice cardiaco con tipica irradiazione verso l'ascella sinistra (Ax).",
+          en: "Cardiac apex with classic radiation toward the left axilla (Ax)."
+        },
+        maneuvers: {
+          it: "Mantiene un'intensità uniforme durante tutta la sistole; si riduce durante Valsalva.",
+          en: "Maintains uniform plateau intensity across systole; softens during Valsalva."
+        },
+        radAxilla: true,
+        spotGains: { aortic: 0.15, pulmonic: 0.18, erb: 0.38, tricuspid: 0.34, mitral: 1.00, carotid: 0.06, axilla: 0.74 },
+        sound: {
+          s1: 0.35, a2: 0.80, p2: 0.80,
+          murmur: { phase: "systolic", shape: "plateau", freq: 440, q: 1.8, gain: 0.90 }
+        }
+      },
+      {
+        id: "mvp",
+        title: { it: "Prolasso della Valvola Mitrale (MVP)", en: "Mitral Valve Prolapse (MVP)" },
+        category: "systolic",
+        categoryLabel: { it: "Soffi Sistolici", en: "Systolic Murmurs" },
+        bestSpot: "mitral",
+        bestSpotLabel: { it: "Focolaio Mitralico", en: "Mitral Area" },
+        recommendedScope: { it: "Diaframma", en: "Diaphragm" },
+        timingHint: { it: "Click mesosistolico secco seguito da soffio telesistolico in crescendo fino a S2.", en: "Crisp midsystolic click followed by a late systolic crescendo murmur up to S2." },
+        description: {
+          it: "Click mesosistolico secco seguito da soffio telesistolico in crescendo fino a S2.",
+          en: "High-frequency midsystolic click followed by a late systolic crescendo murmur extending to S2."
+        },
+        hemodynamics: {
+          it: "Prolasso sistolico dei lembi mitralici in atrio sinistro con brusca messa in tensione delle corde tendinee.",
+          en: "Systolic billowing of mitral leaflets into the left atrium causing sudden tensing of chordae tendineae."
+        },
+        radiation: {
+          it: "Focolaio mitralico / apice cardiaco.",
+          en: "Mitral area / cardiac apex."
+        },
+        maneuvers: {
+          it: "Con Valsalva (ridotto precarico) il click anticipa verso S1 e il soffio telesistolico si allunga.",
+          en: "With Valsalva (reduced preload), the click moves closer to S1 and the late systolic murmur lengthens."
+        },
+        spotGains: { aortic: 0.15, pulmonic: 0.16, erb: 0.42, tricuspid: 0.45, mitral: 1.00, carotid: 0.05, axilla: 0.45 },
+        sound: {
+          s1: 0.90, a2: 0.85, p2: 0.85,
+          click: { offsetRatio: 0.48, gain: 1.0 },
+          murmur: { phase: "late_systolic", shape: "crescendo", freq: 470, q: 2.0, gain: 0.72 }
+        }
+      },
+      {
+        id: "tricuspid_regurg",
+        title: { it: "Insufficienza Tricuspidalica", en: "Tricuspid Regurgitation" },
+        category: "systolic",
+        categoryLabel: { it: "Soffi Sistolici", en: "Systolic Murmurs" },
+        bestSpot: "tricuspid",
+        bestSpotLabel: { it: "Focolaio Tricuspidale", en: "Tricuspid Area" },
+        recommendedScope: { it: "Diaframma", en: "Diaphragm" },
+        timingHint: { it: "Soffio olosistolico dolce al 4° ICS sn che aumenta in inspirazione (segno di Rivero-Carvallo).", en: "Blowing holosystolic murmur at 4th LICS that augments on inspiration (Carvallo's sign)." },
+        description: {
+          it: "Soffio olosistolico dolce al margine sternale inferiore sinistro che si intensifica durante l'inspirazione (segno di Rivero-Carvallo).",
+          en: "Soft holosystolic murmur at the lower left sternal border that increases in intensity with inspiration (Carvallo's sign)."
+        },
+        hemodynamics: {
+          it: "Rigurgito sistolico dal ventricolo destro all'atrio destro, accentuato dall'aumento del ritorno venoso inspiratorio.",
+          en: "Systolic regurgitation from the right ventricle to the right atrium, augmented by inspiratory venous return."
+        },
+        radiation: {
+          it: "Margine sternale inferiore sinistro (4° ICS sn); non irradia all'ascella sinistra.",
+          en: "Lower left sternal border (4th LICS); does not radiate to the left axilla."
+        },
+        maneuvers: {
+          it: "Confronta 'Inspirazione' (rinforzo del soffio) ed 'Espirazione' (attenuazione).",
+          en: "Compare 'Inspiration' (murmur augmentation) vs 'Expiration' (softening)."
+        },
+        spotGains: { aortic: 0.16, pulmonic: 0.24, erb: 0.56, tricuspid: 1.00, mitral: 0.42, carotid: 0.05, axilla: 0.10 },
+        sound: {
+          s1: 0.72, a2: 0.80, p2: 0.85,
+          murmur: { phase: "systolic", shape: "plateau", freq: 390, q: 1.9, gain: 0.82, inspBoost: true }
+        }
+      },
+      {
+        id: "vsd",
+        title: { it: "Difetto Interventricolare (DIV)", en: "Ventricular Septal Defect (VSD)" },
+        category: "systolic",
+        categoryLabel: { it: "Soffi Sistolici", en: "Systolic Murmurs" },
+        bestSpot: "tricuspid",
+        bestSpotLabel: { it: "Mesocardio (3°–4° ICS sn)", en: "Mesocardium (3rd–4th LICS)" },
+        recommendedScope: { it: "Diaframma", en: "Diaphragm" },
+        timingHint: { it: "Soffio olosistolico rude e intenso al mesocardio / margine sternale sinistro.", en: "Harsh, loud holosystolic plateau murmur at the lower left sternal border." },
+        description: {
+          it: "Soffio olosistolico rude e intenso al mesocardio / margine sternale sinistro.",
+          en: "Harsh, high-intensity holosystolic murmur best heard along the lower left sternal border."
+        },
+        hemodynamics: {
+          it: "Shunt sistolico sinistro-destro attraverso il setto interventricolare con elevato gradiente pressorio.",
+          en: "Left-to-right systolic shunt across the interventricular septum driven by a high LV-to-RV pressure gradient."
+        },
+        radiation: {
+          it: "Precordio centrale / margine sternale sinistro.",
+          en: "Central precordium / lower left sternal border."
+        },
+        maneuvers: {
+          it: "Il soffio occupa l'intera sistole con intensità elevata sul margine sternale sinistro.",
+          en: "Occupies all of systole with maximal intensity at the left sternal border."
+        },
+        spotGains: { aortic: 0.35, pulmonic: 0.42, erb: 0.88, tricuspid: 1.00, mitral: 0.48, carotid: 0.10, axilla: 0.14 },
+        sound: {
+          s1: 0.70, a2: 0.80, p2: 0.85,
+          murmur: { phase: "systolic", shape: "plateau", freq: 410, q: 2.4, gain: 0.96 }
+        }
+      },
+      {
+        id: "aortic_regurg",
+        title: { it: "Insufficienza Aortica", en: "Aortic Regurgitation" },
+        category: "diastolic",
+        categoryLabel: { it: "Soffi Diastolici & Continui", en: "Diastolic & Continuous" },
+        bestSpot: "erb",
+        bestSpotLabel: { it: "Punto di Erb / Aortico", en: "Erb's Point / Aortic" },
+        recommendedScope: { it: "Diaframma", en: "Diaphragm" },
+        timingHint: { it: "Soffio protodiastolico aspirativo ad alta frequenza in decrescendo subito dopo S2.", en: "High-pitched blowing early diastolic decrescendo murmur immediately following S2." },
+        description: {
+          it: "Soffio protodiastolico aspirativo, ad alta frequenza, in decrescendo subito dopo S2.",
+          en: "High-pitched, blowing early diastolic decrescendo murmur starting immediately after A2."
+        },
+        hemodynamics: {
+          it: "Rigurgito diastolico dall'aorta al ventricolo sinistro con progressiva riduzione del gradiente pressorio durante la diastole.",
+          en: "Diastolic regurgitant flow from the aorta into the left ventricle as the aortic-LV gradient progressively falls."
+        },
+        radiation: {
+          it: "Massimo al Punto di Erb (3° spazio intercostale sinistro) e sul focolaio aortico.",
+          en: "Best heard at Erb's point (3rd left intercostal space) and the aortic area."
+        },
+        maneuvers: {
+          it: "Si apprezza con il DIAFRAMMA, particolarmente in espirazione o posizione seduta protesa in avanti.",
+          en: "Best appreciated with the DIAPHRAGM, especially during expiration while leaning forward."
+        },
+        spotGains: { aortic: 0.74, pulmonic: 0.48, erb: 1.00, tricuspid: 0.45, mitral: 0.18, carotid: 0.22, axilla: 0.06 },
+        sound: {
+          s1: 0.85, a2: 0.95, p2: 0.85,
+          murmur: { phase: "diastolic_early", shape: "decrescendo", freq: 560, q: 2.1, gain: 0.92 }
+        }
+      },
+      {
+        id: "mitral_stenosis",
+        title: { it: "Stenosi Mitralica (con Opening Snap)", en: "Mitral Stenosis (with Opening Snap)" },
+        category: "diastolic",
+        categoryLabel: { it: "Soffi Diastolici & Continui", en: "Diastolic & Continuous" },
+        bestSpot: "mitral",
+        bestSpotLabel: { it: "Focolaio Mitralico (Campana)", en: "Mitral Area (Bell)" },
+        recommendedScope: { it: "Campana", en: "Bell" },
+        timingHint: { it: "S1 rinforzato, schiocco d'apertura (OS) protodiastolico e rullio mesodiastolico grave con rinforzo presistolico.", en: "Loud S1, early diastolic opening snap (OS), and low-pitched mid-diastolic rumble with presystolic accentuation." },
+        description: {
+          it: "S1 rinforzato, schiocco d'apertura (Opening Snap) protodiastolico e rullio mesodiastolico grave con rinforzo presistolico.",
+          en: "Accentuated S1, high-pitched early diastolic Opening Snap (OS), and low-pitched mid-diastolic rumble with presystolic accentuation."
+        },
+        hemodynamics: {
+          it: "Ostacolo al riempimento ventricolare sinistro attraverso la valvola mitrale ristretta, con gradiente atrio-ventricolare persistente.",
+          en: "Obstruction to left ventricular inflow across a stenotic mitral orifice creating a persistent LA-LV gradient."
+        },
+        radiation: {
+          it: "Strettamente circoscritto all'apice cardiaco.",
+          en: "Strictly localized to the cardiac apex."
+        },
+        maneuvers: {
+          it: "Seleziona la CAMPANA sul focolaio mitralico per percepire il rullio grave.",
+          en: "Select the BELL at the mitral area to isolate the low-pitched diastolic rumble."
+        },
+        spotGains: { aortic: 0.08, pulmonic: 0.10, erb: 0.22, tricuspid: 0.26, mitral: 1.00, carotid: 0.04, axilla: 0.15 },
+        sound: {
+          s1: 1.25, a2: 0.85, p2: 0.90,
+          openingSnap: { offsetMs: 75, gain: 0.95 },
+          murmur: { phase: "diastolic_rumble", shape: "rumble_presystolic", freq: 115, q: 2.4, gain: 0.95 }
+        }
+      },
+      {
+        id: "pda",
+        title: { it: "Dotto Arterioso Pervio (PDA)", en: "Patent Ductus Arteriosus (PDA)" },
+        category: "diastolic",
+        categoryLabel: { it: "Soffi Diastolici & Continui", en: "Diastolic & Continuous" },
+        bestSpot: "pulmonic",
+        bestSpotLabel: { it: "Sottoclaveare Sn / Polm.", en: "Left Infraclavicular / Pulm." },
+        recommendedScope: { it: "Diaframma", en: "Diaphragm" },
+        timingHint: { it: "Soffio continuo sisto-diastolico ('a macchinario') con picco attorno a S2.", en: "Continuous systolic-diastolic ('machinery') murmur peaking around S2." },
+        description: {
+          it: "Soffio continuo sisto-diastolico ('a macchinario') con picco attorno a S2.",
+          en: "Continuous systolic-diastolic ('machinery') murmur enveloping S2."
+        },
+        hemodynamics: {
+          it: "Flusso continuo dall'aorta verso l'arteria polmonare durante tutta la sistole e la diastole.",
+          en: "Continuous left-to-right shunting from the high-pressure aorta into the pulmonary artery throughout systole and diastole."
+        },
+        radiation: {
+          it: "Focolaio polmonare e regione sottoclaveare sinistra.",
+          en: "Pulmonic area and left infraclavicular region."
+        },
+        maneuvers: {
+          it: "Si estende oltre S2 nella diastole con modulazione continua.",
+          en: "Spills continuously across S2 into diastole."
+        },
+        spotGains: { aortic: 0.55, pulmonic: 1.00, erb: 0.62, tricuspid: 0.25, mitral: 0.18, carotid: 0.22, axilla: 0.10 },
+        sound: {
+          s1: 0.75, a2: 0.85, p2: 0.85,
+          murmur: { phase: "continuous", shape: "machinery", freq: 390, q: 2.0, gain: 0.92 }
+        }
+      },
+      {
+        id: "pericardial_rub",
+        title: { it: "Sfregamento Pericardico (Pericardite Acuta)", en: "Pericardial Friction Rub (Acute Pericarditis)" },
+        category: "extracardiac",
+        categoryLabel: { it: "Extracardiaci", en: "Extracardiac" },
+        bestSpot: "tricuspid",
+        bestSpotLabel: { it: "Margine Sternale Sn", en: "Left Sternal Border" },
+        recommendedScope: { it: "Diaframma", en: "Diaphragm" },
+        timingHint: { it: "Rumore aspro superficiale trifasico ('a carta vetrata') presente anche in apnea.", en: "Scratchy, superficial triphasic ('sandpaper') rub persisting during apnea." },
+        description: {
+          it: "Rumore aspro e superficiale ('a carta vetrata') distribuito nelle fasi del ciclo cardiaco.",
+          en: "High-pitched, scratchy superficial sound ('leather/sandpaper') spanning systole and diastole."
+        },
+        hemodynamics: {
+          it: "Sfregamento tra foglietti pericardici infiammati durante i movimenti cardiaci (sistole ventricolare, riempimento rapido e sistole atriale).",
+          en: "Friction between inflamed visceral and parietal pericardial layers during ventricular systole, rapid filling, and atrial contraction."
+        },
+        radiation: {
+          it: "Margine sternale sinistro / mesocardio.",
+          en: "Left sternal border / mesocardium."
+        },
+        maneuvers: {
+          it: "Persiste in apnea (diagnosi differenziale con sfregamento pleurico) e si ausculta con il Diaframma.",
+          en: "Persists during apnea (distinguishing it from a pleural rub) and is best heard with the Diaphragm."
+        },
+        spotGains: { aortic: 0.22, pulmonic: 0.28, erb: 0.78, tricuspid: 1.00, mitral: 0.26, carotid: 0.05, axilla: 0.06 },
+        sound: {
+          s1: 0.80, a2: 0.80, p2: 0.80,
+          rub: { gain: 1.0 }
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 2B. DATABASE PERSISTENTE INDEXEDDB PER TRACCE AUDIO REALI LOCALI
+    // =========================================================================
+    class RealAudioStorage {
+      constructor() {
+        this.dbName = "CardioSoundRealAudioDB";
+        this.storeName = "tracks";
+        this.db = null;
+      }
+
+      async open() {
+        if (this.db) return this.db;
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(this.dbName, 1);
+          req.onupgradeneeded = e => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(this.storeName)) {
+              db.createObjectStore(this.storeName, { keyPath: "conditionId" });
+            }
+          };
+          req.onsuccess = e => {
+            this.db = e.target.result;
+            resolve(this.db);
+          };
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async saveTrack(conditionId, fileName, mimeType, arrayBuffer) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(this.storeName, "readwrite");
+          tx.objectStore(this.storeName).put({ conditionId, fileName, mimeType, arrayBuffer, savedAt: Date.now() });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+
+      async getTrack(conditionId) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(this.storeName, "readonly");
+          const req = tx.objectStore(this.storeName).get(conditionId);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async deleteTrack(conditionId) {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(this.storeName, "readwrite");
+          tx.objectStore(this.storeName).delete(conditionId);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+
+      async getAllSavedConditionIds() {
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(this.storeName, "readonly");
+          const req = tx.objectStore(this.storeName).getAllKeys();
+          req.onsuccess = () => resolve(new Set(req.result || []));
+          req.onerror = () => reject(req.error);
+        });
+      }
+    }
+
+    const realAudioDB = new RealAudioStorage();
+
+    // =========================================================================
+    // 3. MOTORE AUDIO DUALE: SINTESI DINAMICA + LOOP AUDIO REALE (iOS SAFARI READY)
+    // =========================================================================
+    class CardioAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.scopeFilter = null;
+        this.spotFilter = null;
+        this.analyser = null;
+        this.timeDomainData = null;
+
+        this.isPlaying = false;
+        this.sourceMode = "synth"; // "synth" | "real"
+        this.lookaheadMs = 25;
+        this.scheduleAheadSec = 0.14;
+        this.nextBeatTime = 0;
+        this.schedulerTimer = null;
+
+        this.realBuffersCache = new Map();
+        this.realTrackMeta = new Map();
+        this.realSourceNode = null;
+        this.realGainNode = null;
+        this.playbackRate = 1.0;
+
+        this.bpm = 72;
+        this.volume = 0.85;
+        this.muted = false;
+        this.scopeMode = "diaphragm"; // "diaphragm" | "bell"
+        this.spotId = "mitral";
+        this.conditionId = "normal";
+
+        this.breathRunning = true;
+        this.respMode = "auto"; // "auto" | "insp" | "exp" | "apnea"
+        this.valsalvaActive = false;
+        this.respPhase = 0;
+        this.rr = 14;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+
+          this.spotFilter = this.ctx.createBiquadFilter();
+          this.spotFilter.type = "lowpass";
+          this.spotFilter.frequency.value = 650;
+
+          this.scopeFilter = this.ctx.createBiquadFilter();
+          this.analyser = this.ctx.createAnalyser();
+          this.analyser.fftSize = 1024;
+          this.analyser.smoothingTimeConstant = 0.78;
+          this.timeDomainData = new Uint8Array(this.analyser.frequencyBinCount);
+
+          this.masterGain = this.ctx.createGain();
+
+          this.spotFilter.connect(this.scopeFilter);
+          this.scopeFilter.connect(this.analyser);
+          this.analyser.connect(this.masterGain);
+          this.masterGain.connect(this.ctx.destination);
+
+          this.updateFilterChain();
+          this.updateGain();
+        }
+        this.unlockAudioContext();
+      }
+
+      unlockAudioContext() {
+        if (!this.ctx) return;
+        if (this.ctx.state === "suspended" || this.ctx.state === "interrupted") {
+          this.ctx.resume().catch(() => {});
+        }
+        // Impulso silenzioso per sbloccare l'hardware audio su iPhone / iOS Safari
+        try {
+          const silentBuf = this.ctx.createBuffer(1, 1, 22050);
+          const silentSrc = this.ctx.createBufferSource();
+          silentSrc.buffer = silentBuf;
+          silentSrc.connect(this.ctx.destination);
+          silentSrc.start(0);
+        } catch (_) {}
+      }
+
+      updateGain() {
+        if (!this.masterGain || !this.ctx) return;
+        const target = this.muted ? 0 : this.volume * 0.95;
+        this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.02);
+      }
+
+      updateFilterChain() {
+        if (!this.scopeFilter || !this.spotFilter || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const cond = this.getActiveCondition();
+        const spotGain = cond.spotGains[this.spotId] ?? 0.5;
+
+        const tissueFreq = 240 + spotGain * 540;
+        this.spotFilter.frequency.setTargetAtTime(tissueFreq, now, 0.03);
+        this.spotFilter.Q.setTargetAtTime(0.8, now, 0.03);
+
+        if (this.realGainNode) {
+          this.realGainNode.gain.setTargetAtTime(0.35 + 0.85 * spotGain, now, 0.03);
+        }
+
+        if (this.scopeMode === "bell") {
+          this.scopeFilter.type = "lowpass";
+          this.scopeFilter.frequency.setTargetAtTime(150, now, 0.03);
+          this.scopeFilter.Q.setTargetAtTime(1.5, now, 0.03);
+        } else {
+          this.scopeFilter.type = "highpass";
+          this.scopeFilter.frequency.setTargetAtTime(100, now, 0.03);
+          this.scopeFilter.Q.setTargetAtTime(0.75, now, 0.03);
+        }
+      }
+
+      getActiveCondition() {
+        return CONDITIONS.find(c => c.id === this.conditionId) || CONDITIONS[0];
+      }
+
+      getInspirationFactor() {
+        if (this.valsalvaActive || this.respMode === "apnea" || this.respMode === "exp") return 0.0;
+        if (this.respMode === "insp") return 1.0;
+        if (this.respPhase < 0.45) {
+          return Math.sin((this.respPhase / 0.45) * Math.PI);
+        }
+        return 0.0;
+      }
+
+      async decodeAndCacheRealTrack(conditionId, fileName, arrayBuffer) {
+        this.init();
+        const audioBuffer = await this.ctx.decodeAudioData(arrayBuffer.slice(0));
+        this.realBuffersCache.set(conditionId, audioBuffer);
+        this.realTrackMeta.set(conditionId, { fileName, duration: audioBuffer.duration });
+        return audioBuffer;
+      }
+
+      stopRealSourceNode() {
+        if (this.realSourceNode) {
+          try {
+            this.realSourceNode.stop();
+            this.realSourceNode.disconnect();
+          } catch (_) {}
+          this.realSourceNode = null;
+        }
+        if (this.realGainNode) {
+          try {
+            this.realGainNode.disconnect();
+          } catch (_) {}
+          this.realGainNode = null;
+        }
+      }
+
+      startRealLoopIfAvailable() {
+        this.stopRealSourceNode();
+        const buffer = this.realBuffersCache.get(this.conditionId);
+        if (!buffer || !this.ctx) return false;
+
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+        src.loop = true;
+        src.playbackRate.value = this.playbackRate;
+
+        const gainNode = this.ctx.createGain();
+        const cond = this.getActiveCondition();
+        const spotGain = cond.spotGains[this.spotId] ?? 0.6;
+        gainNode.gain.value = 0.35 + 0.85 * spotGain;
+
+        src.connect(gainNode);
+        gainNode.connect(this.spotFilter);
+        src.start(0);
+
+        this.realSourceNode = src;
+        this.realGainNode = gainNode;
+        return true;
+      }
+
+      start() {
+        this.init();
+        if (this.isPlaying) return;
+        this.isPlaying = true;
+        this.restartCurrentSource();
+      }
+
+      restartCurrentSource() {
+        if (this.schedulerTimer) {
+          clearInterval(this.schedulerTimer);
+          this.schedulerTimer = null;
+        }
+        this.stopRealSourceNode();
+        if (!this.isPlaying) return;
+
+        this.unlockAudioContext();
+        if (this.sourceMode === "real" && this.realBuffersCache.has(this.conditionId)) {
+          this.startRealLoopIfAvailable();
+        } else {
+          this.nextBeatTime = this.ctx.currentTime + 0.03;
+          this.schedulerTimer = setInterval(() => this.scheduler(), this.lookaheadMs);
+        }
+      }
+
+      stop() {
+        this.isPlaying = false;
+        if (this.schedulerTimer) {
+          clearInterval(this.schedulerTimer);
+          this.schedulerTimer = null;
+        }
+        this.stopRealSourceNode();
+      }
+
+      scheduler() {
+        if (!this.isPlaying || !this.ctx) return;
+        if (this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+        }
+        while (this.nextBeatTime < this.ctx.currentTime + this.scheduleAheadSec) {
+          this.scheduleCardiacCycle(this.nextBeatTime);
+          this.nextBeatTime += 60 / this.bpm;
+        }
+      }
+
+      playLowTone(time, fStart, fEnd, dur, gainVal) {
+        if (!this.ctx || gainVal <= 0.004) return;
+        const spot = SPOTS[this.spotId] || SPOTS.mitral;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(fStart * spot.pitchMult, time);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(22, fEnd * spot.pitchMult), time + dur);
+
+        const bellBoost = (this.scopeMode === "bell" && fStart < 65) ? 1.55 : 1.0;
+        const peak = Math.min(0.95, gainVal * bellBoost);
+
+        g.gain.setValueAtTime(0.001, time);
+        g.gain.linearRampToValueAtTime(peak, time + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+        osc.connect(g);
+        g.connect(this.spotFilter);
+        osc.start(time);
+        osc.stop(time + dur + 0.02);
+      }
+
+      playSharpClick(time, freq, gainVal) {
+        if (!this.ctx || gainVal <= 0.004) return;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, time);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.45, time + 0.024);
+
+        const peak = Math.min(0.9, gainVal);
+        g.gain.setValueAtTime(0.001, time);
+        g.gain.linearRampToValueAtTime(peak, time + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.001, time + 0.026);
+
+        osc.connect(g);
+        g.connect(this.spotFilter);
+        osc.start(time);
+        osc.stop(time + 0.03);
+      }
+
+      playFilteredNoise(time, dur, centerFreq, qVal, gainVal, shape = "plateau") {
+        if (!this.ctx || gainVal <= 0.004 || dur <= 0.01) return;
+        const sampleCount = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+        const buffer = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < sampleCount; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+
+        const bpf = this.ctx.createBiquadFilter();
+        bpf.type = "bandpass";
+        bpf.frequency.setValueAtTime(centerFreq, time);
+        bpf.Q.setValueAtTime(qVal, time);
+
+        const g = this.ctx.createGain();
+        const peak = Math.min(0.88, gainVal);
+        g.gain.setValueAtTime(0.001, time);
+
+        if (shape === "diamond") {
+          g.gain.linearRampToValueAtTime(peak, time + dur * 0.52);
+          g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+        } else if (shape === "decrescendo") {
+          g.gain.linearRampToValueAtTime(peak, time + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+        } else if (shape === "crescendo") {
+          g.gain.linearRampToValueAtTime(peak * 0.25, time + dur * 0.25);
+          g.gain.linearRampToValueAtTime(peak, time + dur - 0.01);
+          g.gain.exponentialRampToValueAtTime(0.001, time + dur + 0.01);
+        } else if (shape === "rumble_presystolic") {
+          g.gain.linearRampToValueAtTime(peak * 0.72, time + 0.03);
+          g.gain.linearRampToValueAtTime(peak * 0.42, time + dur * 0.72);
+          g.gain.linearRampToValueAtTime(peak, time + dur - 0.015);
+          g.gain.exponentialRampToValueAtTime(0.001, time + dur + 0.01);
+        } else if (shape === "machinery") {
+          g.gain.linearRampToValueAtTime(peak * 0.55, time + dur * 0.2);
+          g.gain.linearRampToValueAtTime(peak, time + dur * 0.48);
+          g.gain.linearRampToValueAtTime(peak * 0.45, time + dur - 0.03);
+          g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+        } else {
+          g.gain.linearRampToValueAtTime(peak, time + 0.025);
+          g.gain.setValueAtTime(peak * 0.92, time + Math.max(0.03, dur - 0.03));
+          g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+        }
+
+        src.connect(bpf);
+        bpf.connect(g);
+        g.connect(this.spotFilter);
+        src.start(time);
+        src.stop(time + dur + 0.02);
+      }
+
+      scheduleCardiacCycle(t0) {
+        const cond = this.getActiveCondition();
+        const s = cond.sound;
+        const spotGain = cond.spotGains[this.spotId] ?? 0.5;
+        const beatSec = 60 / this.bpm;
+        const systoleSec = Math.min(0.32, beatSec * 0.36);
+        const diastoleSec = Math.max(0.18, beatSec - systoleSec);
+        const inspFactor = this.getInspirationFactor();
+        const isValsalva = this.valsalvaActive;
+
+        if (s.s4) {
+          this.playLowTone(t0, 48, 30, 0.075, 0.68 * s.s4 * spotGain);
+        }
+
+        const s1Time = s.s4 ? t0 + 0.085 : t0;
+        const s2Time = s1Time + systoleSec;
+
+        const s1ApexBoost = (this.spotId === "mitral" || this.spotId === "tricuspid") ? 1.15 : 0.72;
+        this.playLowTone(s1Time, 70, 38, 0.085, 0.72 * (s.s1 ?? 1.0) * s1ApexBoost);
+
+        if (s.click) {
+          const clickRatio = isValsalva ? 0.30 : s.click.offsetRatio;
+          const clickTime = s1Time + systoleSec * clickRatio;
+          this.playSharpClick(clickTime, 760, 0.68 * s.click.gain * spotGain);
+        }
+
+        const baseBoost = (this.spotId === "aortic" || this.spotId === "pulmonic" || this.spotId === "erb") ? 1.15 : 0.75;
+        const splitMs = (s.splitBaseMs ?? 8) + ((s.splitInspMs ?? 25) - (s.splitBaseMs ?? 8)) * inspFactor;
+        const splitSec = splitMs / 1000;
+
+        this.playLowTone(s2Time, 94, 52, 0.055, 0.65 * (s.a2 ?? 1.0) * baseBoost);
+        if (splitMs > 16) {
+          const p2SpotMult = (this.spotId === "pulmonic" || this.spotId === "erb") ? 1.0 : 0.38;
+          this.playLowTone(s2Time + splitSec, 86, 48, 0.055, 0.62 * (s.p2 ?? 1.0) * baseBoost * p2SpotMult);
+        }
+
+        if (s.s3) {
+          const s3Offset = Math.min(0.145, diastoleSec * 0.32);
+          this.playLowTone(s2Time + s3Offset, 50, 29, 0.085, 0.72 * s.s3 * spotGain);
+        }
+
+        if (s.openingSnap) {
+          this.playSharpClick(s2Time + (s.openingSnap.offsetMs / 1000), 620, 0.62 * s.openingSnap.gain * spotGain);
+        }
+
+        if (s.rub) {
+          this.playFilteredNoise(s1Time + 0.04, 0.11, 580, 3.0, 0.56 * s.rub.gain * spotGain, "plateau");
+          this.playFilteredNoise(s2Time + 0.09, 0.10, 560, 3.0, 0.50 * s.rub.gain * spotGain, "plateau");
+          if (diastoleSec > 0.34) {
+            this.playFilteredNoise(s1Time + beatSec - 0.10, 0.08, 540, 3.0, 0.44 * s.rub.gain * spotGain, "plateau");
+          }
+        }
+
+        if (s.murmur) {
+          const m = s.murmur;
+          let dynMult = 1.0;
+          if (m.valsalvaBoost) {
+            dynMult = isValsalva ? 1.38 : 0.78;
+          } else if (m.inspBoost) {
+            dynMult = 0.85 + 0.42 * inspFactor;
+            if (isValsalva) dynMult *= 0.62;
+          } else if (isValsalva && m.phase === "systolic") {
+            dynMult *= 0.62;
+          }
+
+          const mGain = 0.56 * m.gain * spotGain * dynMult;
+
+          if (m.phase === "systolic") {
+            const startOffset = m.shape === "diamond" ? 0.03 : 0.01;
+            const dur = Math.max(0.08, systoleSec - startOffset - 0.01);
+            this.playFilteredNoise(s1Time + startOffset, dur, m.freq, m.q, mGain, m.shape);
+          } else if (m.phase === "late_systolic") {
+            const startRatio = isValsalva ? 0.32 : (s.click?.offsetRatio ?? 0.48);
+            const startT = s1Time + systoleSec * startRatio;
+            const dur = Math.max(0.05, (s1Time + systoleSec) - startT);
+            this.playFilteredNoise(startT, dur, m.freq, m.q, mGain, m.shape);
+          } else if (m.phase === "diastolic_early") {
+            const dur = Math.min(0.46, diastoleSec * 0.85);
+            this.playFilteredNoise(s2Time + 0.02, dur, m.freq, m.q, mGain, "decrescendo");
+          } else if (m.phase === "diastolic_rumble") {
+            const startT = s2Time + 0.095;
+            const dur = Math.max(0.10, diastoleSec - 0.12);
+            this.playFilteredNoise(startT, dur, m.freq, m.q, mGain, m.shape);
+          } else if (m.phase === "continuous") {
+            const dur = Math.max(0.25, beatSec * 0.82);
+            this.playFilteredNoise(s1Time + 0.02, dur, m.freq, m.q, mGain, "machinery");
+          }
+        }
+      }
+    }
+
+    const audioEngine = new CardioAudioEngine();
+
+    // =========================================================================
+    // 4. STATO APPLICATIVO
+    // =========================================================================
+    const state = {
+      lang: localStorage.getItem("cardiosound_lang") === "en" ? "en" : "it",
+      selectedConditionId: "normal",
+      selectedSpotId: "mitral",
+      categoryFilter: "all",
+      searchQuery: "",
+      didacticTab: "info", // "info" | "quiz"
+      abCompareNormal: false,
+      savedConditionBeforeAb: null,
+      savedRealTrackIds: new Set(),
+      quiz: {
+        targetCondition: null,
+        options: [],
+        answered: false,
+        score: 0,
+        total: 0,
+        streak: 0
+      }
+    };
+
+    function t(key, ...args) {
+      const pack = I18N[state.lang] || I18N.it;
+      const val = pack[key];
+      return typeof val === "function" ? val(...args) : val;
+    }
+
+    function trObj(obj) {
+      if (!obj) return "";
+      if (typeof obj === "string") return obj;
+      return obj[state.lang] || obj.it || "";
+    }
+
+    // Posizionamento dinamico libreria tra slot Mobile (sotto monitor) e Desktop (colonna sinistra)
+    function syncResponsiveLibraryPlacement() {
+      const libraryCard = document.getElementById("libraryCardBox");
+      const mobileSlot = document.getElementById("mobileLibrarySlot");
+      const desktopSlot = document.getElementById("desktopLibrarySlot");
+      if (!libraryCard || !mobileSlot || !desktopSlot) return;
+
+      if (window.innerWidth < 768) {
+        if (libraryCard.parentElement !== mobileSlot) {
+          mobileSlot.appendChild(libraryCard);
+        }
+      } else {
+        if (libraryCard.parentElement !== desktopSlot) {
+          desktopSlot.appendChild(libraryCard);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. AGGIORNAMENTO UI BILINGUE, CONTROLLI & SORGENTE AUDIO
+    // =========================================================================
+    function setLanguage(lang) {
+      state.lang = lang === "en" ? "en" : "it";
+      localStorage.setItem("cardiosound_lang", state.lang);
+      document.documentElement.lang = state.lang;
+      document.title = t("docTitle");
+
+      document.querySelectorAll(".lang-it-btn").forEach(btn => {
+        btn.className = state.lang === "it"
+          ? "lang-it-btn px-2.5 py-1 rounded-full bg-white text-slate-900 shadow-2xs transition cursor-pointer"
+          : "lang-it-btn px-2.5 py-1 rounded-full text-slate-600 hover:text-slate-900 transition cursor-pointer";
+      });
+      document.querySelectorAll(".lang-en-btn").forEach(btn => {
+        btn.className = state.lang === "en"
+          ? "lang-en-btn px-2.5 py-1 rounded-full bg-white text-slate-900 shadow-2xs transition cursor-pointer"
+          : "lang-en-btn px-2.5 py-1 rounded-full text-slate-600 hover:text-slate-900 transition cursor-pointer";
+      });
+
+      document.getElementById("pwaBannerTitle").textContent = t("pwaBannerTitle");
+      document.getElementById("pwaBannerSub").textContent = t("pwaBannerSub");
+      document.getElementById("pwaShowStepsBtn").textContent = t("pwaInstallBtn");
+      document.getElementById("pwaStep1").lastElementChild.innerHTML = t("pwaStep1");
+      document.getElementById("pwaStep2").lastElementChild.innerHTML = t("pwaStep2");
+
+      document.getElementById("appSubtitle").textContent = t("appSubtitle");
+      document.getElementById("libraryHeading").textContent = t("libraryHeading");
+      document.getElementById("searchConditionInput").placeholder = t("searchPlaceholder");
+
+      document.querySelectorAll("#respModeSelect option").forEach(opt => {
+        if (opt.dataset.i18n) opt.textContent = t(opt.dataset.i18n);
+      });
+
+      const diaBtn = document.getElementById("scopeDiaphragmBtn");
+      const bellBtn = document.getElementById("scopeBellBtn");
+      diaBtn.textContent = t("diaphragm");
+      diaBtn.title = t("diaphragmTitle");
+      bellBtn.textContent = t("bell");
+      bellBtn.title = t("bellTitle");
+
+      const cats = t("cats");
+      document.querySelectorAll(".cat-pill").forEach(btn => {
+        const cKey = btn.dataset.cat;
+        if (cats[cKey]) btn.textContent = cats[cKey];
+      });
+
+      document.getElementById("monitorTitle").textContent = t("monitorTitle");
+      document.getElementById("sourceSynthBtn").textContent = t("sourceSynth");
+      document.getElementById("sourceRealLabel").textContent = t("sourceReal");
+      document.getElementById("uploadRealAudioLabel").textContent = t("uploadReal");
+      document.getElementById("removeRealAudioBtn").textContent = t("removeReal");
+      document.getElementById("ecgLegendText").textContent = t("ecgLegend");
+      document.getElementById("respLegendText").textContent = t("respLegend");
+
+      document.getElementById("thoraxMapHeading").textContent = t("thoraxHeading");
+      document.getElementById("svgMclLabel").textContent = t("svgMcl");
+      document.getElementById("svgCarotidRadLabel").textContent = t("svgCarotidRad");
+      document.getElementById("svgAxillaRadLabel").textContent = t("svgAxillaRad");
+      document.getElementById("svgRightLabel").textContent = t("svgRight");
+      document.getElementById("svgLeftLabel").textContent = t("svgLeft");
+
+      const qSpots = t("quickSpots");
+      document.getElementById("quickSpotAortic").textContent = qSpots.aortic;
+      document.getElementById("quickSpotPulmonic").textContent = qSpots.pulmonic;
+      document.getElementById("quickSpotErb").textContent = qSpots.erb;
+      document.getElementById("quickSpotTricuspid").textContent = qSpots.tricuspid;
+      document.getElementById("quickSpotMitral").textContent = qSpots.mitral;
+
+      document.getElementById("tabInfoBtn").textContent = t("tabInfo");
+      document.getElementById("tabQuizBtn").textContent = t("tabQuiz");
+      document.getElementById("lblTiming").textContent = t("lblTiming");
+      document.getElementById("lblRadiation").textContent = t("lblRadiation");
+      document.getElementById("lblHemodynamics").textContent = t("lblHemodynamics");
+      document.getElementById("lblManeuvers").textContent = t("lblManeuvers");
+
+      document.getElementById("quizBannerTitle").textContent = t("quizBannerTitle");
+      document.getElementById("quizBannerSub").textContent = t("quizBannerSub");
+      document.getElementById("quizStreakLabel").textContent = t("quizStreak");
+      document.getElementById("quizScoreLabel").textContent = t("quizScore");
+      document.getElementById("quizHintBtn").textContent = t("quizHintBtn");
+      document.getElementById("quizNextCaseBtn").textContent = t("quizNextBtn");
+
+      syncHeaderControlsUI();
+      updateAbButtonUI();
+      selectCondition(state.selectedConditionId, false);
+      if (state.didacticTab === "quiz" && state.quiz.options.length > 0) {
+        renderQuizOptions();
+      }
+    }
+
+    function syncHeaderControlsUI() {
+      const playBtn = document.getElementById("mainPlayBtn");
+      const playIcon = document.getElementById("mainPlayIconWrap");
+      const playLabel = document.getElementById("mainPlayLabel");
+
+      if (audioEngine.isPlaying) {
+        playLabel.textContent = t("pause");
+        playIcon.innerHTML = `
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M6 4a1 1 0 011 1v10a1 1 0 11-2 0V5a1 1 0 011-1zm8 0a1 1 0 011 1v10a1 1 0 11-2 0V5a1 1 0 011-1z" clip-rule="evenodd"/>
+          </svg>`;
+        playBtn.classList.add("ring-2", "ring-rose-300");
+        document.getElementById("monitorLed").className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse";
+      } else {
+        playLabel.textContent = t("play");
+        playIcon.innerHTML = `
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/>
+          </svg>`;
+        playBtn.classList.remove("ring-2", "ring-rose-300");
+        document.getElementById("monitorLed").className = "w-2.5 h-2.5 rounded-full bg-slate-500";
+      }
+
+      const breathLabel = document.getElementById("breathToggleLabel");
+      const breathIcon = document.getElementById("breathIconWrap");
+      if (audioEngine.breathRunning) {
+        breathLabel.textContent = t("stopBreath");
+        breathIcon.innerHTML = `
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M6 4a1 1 0 011 1v10a1 1 0 11-2 0V5a1 1 0 011-1zm8 0a1 1 0 011 1v10a1 1 0 11-2 0V5a1 1 0 011-1z" clip-rule="evenodd"/>
+          </svg>`;
+      } else {
+        breathLabel.textContent = t("resumeBreath");
+        breathIcon.innerHTML = `
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/>
+          </svg>`;
+      }
+
+      const valsalvaBtn = document.getElementById("valsalvaToggleBtn");
+      const valsalvaDot = document.getElementById("valsalvaDot");
+      if (audioEngine.valsalvaActive) {
+        valsalvaBtn.className = "px-2.5 py-1.5 md:py-1 rounded-full bg-amber-500 text-white border border-amber-600 font-semibold text-xs flex items-center gap-1 shadow-2xs transition cursor-pointer";
+        valsalvaDot.className = "w-1.5 h-1.5 rounded-full bg-white animate-ping";
+      } else {
+        valsalvaBtn.className = "px-2.5 py-1.5 md:py-1 rounded-full bg-white hover:bg-amber-50 text-slate-700 border border-slate-200 font-semibold text-xs flex items-center gap-1 transition cursor-pointer";
+        valsalvaDot.className = "w-1.5 h-1.5 rounded-full bg-slate-400";
+      }
+
+      const diaBtn = document.getElementById("scopeDiaphragmBtn");
+      const bellBtn = document.getElementById("scopeBellBtn");
+      const monitorScopeBadge = document.getElementById("monitorScopeBadge");
+      if (audioEngine.scopeMode === "diaphragm") {
+        diaBtn.className = "px-3 py-1.5 md:py-1 rounded-full bg-white text-slate-900 shadow-2xs transition cursor-pointer";
+        bellBtn.className = "px-3 py-1.5 md:py-1 rounded-full text-slate-600 hover:text-slate-900 transition cursor-pointer";
+        monitorScopeBadge.textContent = t("scopeBadge", "diaphragm");
+      } else {
+        bellBtn.className = "px-3 py-1.5 md:py-1 rounded-full bg-white text-slate-900 shadow-2xs transition cursor-pointer";
+        diaBtn.className = "px-3 py-1.5 md:py-1 rounded-full text-slate-600 hover:text-slate-900 transition cursor-pointer";
+        monitorScopeBadge.textContent = t("scopeBadge", "bell");
+      }
+
+      const spot = SPOTS[state.selectedSpotId] || SPOTS.mitral;
+      document.getElementById("monitorSpotBadge").textContent = t("spotBadge", trObj(spot.short));
+
+      syncSourceModeUI();
+    }
+
+    function syncSourceModeUI() {
+      const synthBtn = document.getElementById("sourceSynthBtn");
+      const realBtn = document.getElementById("sourceRealBtn");
+      const realBadgeDot = document.getElementById("realSourceBadgeDot");
+      const removeBtn = document.getElementById("removeRealAudioBtn");
+      const statusText = document.getElementById("realAudioFileStatus");
+      const hasReal = state.savedRealTrackIds.has(state.selectedConditionId);
+      const meta = audioEngine.realTrackMeta.get(state.selectedConditionId);
+
+      realBadgeDot.classList.toggle("hidden", !hasReal);
+      removeBtn.classList.toggle("hidden", !hasReal);
+
+      const isUsingReal = audioEngine.sourceMode === "real" && hasReal;
+
+      if (audioEngine.sourceMode === "real") {
+        realBtn.className = "px-2.5 py-1.5 sm:py-1 rounded-full bg-emerald-600 text-white transition cursor-pointer flex items-center gap-1";
+        synthBtn.className = "px-2.5 py-1.5 sm:py-1 rounded-full text-slate-300 hover:text-white transition cursor-pointer";
+      } else {
+        synthBtn.className = "px-2.5 py-1.5 sm:py-1 rounded-full bg-[#BE123C] text-white transition cursor-pointer";
+        realBtn.className = "px-2.5 py-1.5 sm:py-1 rounded-full text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1";
+      }
+
+      const bpmLabel = document.getElementById("bpmControlLabel");
+      const bpmSlider = document.getElementById("bpmSlider");
+      const bpmReadout = document.getElementById("bpmReadout");
+
+      if (isUsingReal) {
+        bpmLabel.textContent = t("velLabel");
+        bpmSlider.min = "80";
+        bpmSlider.max = "120";
+        const ratePct = Math.round(audioEngine.playbackRate * 100);
+        bpmSlider.value = ratePct;
+        bpmSlider.style.setProperty("--fill-pct", `${((ratePct - 80) / 40) * 100}%`);
+        bpmReadout.textContent = `${audioEngine.playbackRate.toFixed(2)}x`;
+        statusText.textContent = t("sourceStatusReal", meta?.fileName || "file", meta?.duration || 0);
+        document.getElementById("pcgLegendText").textContent = t("pcgLegendReal");
+      } else {
+        bpmLabel.textContent = t("hrLabel");
+        bpmSlider.min = "40";
+        bpmSlider.max = "160";
+        bpmSlider.value = audioEngine.bpm;
+        bpmSlider.style.setProperty("--fill-pct", `${((audioEngine.bpm - 40) / 120) * 100}%`);
+        bpmReadout.textContent = `${audioEngine.bpm} bpm`;
+        statusText.textContent = hasReal
+          ? t("sourceStatusSynthWithReal", meta?.fileName || "file")
+          : t("sourceStatusSynth");
+        document.getElementById("pcgLegendText").textContent = t("pcgLegendSynth");
+      }
+    }
+
+    function setHeartRateOrPlaybackSpeed(rawVal) {
+      const hasReal = state.savedRealTrackIds.has(state.selectedConditionId);
+      if (audioEngine.sourceMode === "real" && hasReal) {
+        const clampedPct = Math.max(80, Math.min(120, rawVal));
+        audioEngine.playbackRate = clampedPct / 100;
+        if (audioEngine.realSourceNode && audioEngine.ctx) {
+          audioEngine.realSourceNode.playbackRate.setTargetAtTime(audioEngine.playbackRate, audioEngine.ctx.currentTime, 0.02);
+        }
+        syncSourceModeUI();
+      } else {
+        const clamped = Math.max(40, Math.min(160, rawVal));
+        audioEngine.bpm = clamped;
+        syncSourceModeUI();
+      }
+    }
+
+    function renderConditionsList() {
+      const container = document.getElementById("conditionsListContainer");
+      const query = state.searchQuery.trim().toLowerCase();
+
+      const filtered = CONDITIONS.filter(c => {
+        const matchCat = state.categoryFilter === "all" || c.category === state.categoryFilter;
+        const matchQuery = !query ||
+          trObj(c.title).toLowerCase().includes(query) ||
+          trObj(c.bestSpotLabel).toLowerCase().includes(query) ||
+          trObj(c.description).toLowerCase().includes(query);
+        return matchCat && matchQuery;
+      });
+
+      document.getElementById("conditionsCountBadge").textContent = t("countLabel", filtered.length);
+
+      container.innerHTML = filtered.map((c, idx) => {
+        const isActive = c.id === state.selectedConditionId && !state.abCompareNormal;
+        const isQuizHidden = state.didacticTab === "quiz" && !state.quiz.answered;
+        const hasRealTrack = state.savedRealTrackIds.has(c.id);
+        const displayTitle = isQuizHidden ? t("quizReservedTitle", idx + 1) : trObj(c.title);
+        const displaySub = isQuizHidden ? t("quizReservedSub") : trObj(c.bestSpotLabel);
+
+        return `
+          <button type="button" data-cond-id="${c.id}" class="cond-card touch-target-mobile w-full text-left px-3.5 py-2.5 rounded-xl border transition flex items-center justify-between gap-3 cursor-pointer ${
+            isActive
+              ? "bg-rose-50/90 border-rose-300 shadow-2xs"
+              : "bg-white border-slate-200/80 hover:bg-slate-50 hover:border-slate-300"
+          }">
+            <div class="min-w-0 flex-1">
+              <div class="text-xs sm:text-[13px] font-bold truncate ${isActive ? "text-rose-950" : "text-slate-800"}">
+                ${displayTitle}
+              </div>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+                  isActive ? "bg-rose-100/90 text-[#BE123C]" : "bg-slate-100 text-slate-600"
+                }">
+                  ${displaySub}
+                </span>
+                ${hasRealTrack && !isQuizHidden ? `
+                  <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    ${t("savedTrackBadge")}
+                  </span>
+                ` : ""}
+              </div>
+            </div>
+            <span class="w-2.5 h-2.5 rounded-full shrink-0 transition-transform ${
+              isActive ? "bg-[#BE123C] scale-110" : "bg-slate-200"
+            }"></span>
+          </button>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".cond-card").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (state.didacticTab === "quiz") return;
+          selectCondition(btn.dataset.condId, true);
+        });
+      });
+    }
+
+    function selectCondition(condId, moveSpotToBest = true) {
+      state.abCompareNormal = false;
+      updateAbButtonUI();
+
+      state.selectedConditionId = condId;
+      audioEngine.conditionId = condId;
+
+      const cond = CONDITIONS.find(c => c.id === condId) || CONDITIONS[0];
+
+      document.getElementById("radCarotidArrow").setAttribute("opacity", cond.radCarotid ? "1" : "0");
+      document.getElementById("radAxillaArrow").setAttribute("opacity", cond.radAxilla ? "1" : "0");
+
+      document.getElementById("infoCatBadge").textContent = trObj(cond.categoryLabel);
+      document.getElementById("infoScopeRecBadge").textContent = t("recScope", trObj(cond.recommendedScope));
+      document.getElementById("infoTitle").textContent = trObj(cond.title);
+      document.getElementById("infoSpotBadge").textContent = trObj(cond.bestSpotLabel);
+      document.getElementById("infoDescription").textContent = trObj(cond.description);
+      document.getElementById("infoHemodynamics").textContent = trObj(cond.hemodynamics);
+      document.getElementById("infoRadiation").textContent = trObj(cond.radiation);
+      document.getElementById("infoManeuvers").textContent = trObj(cond.maneuvers);
+
+      if (moveSpotToBest && cond.bestSpot) {
+        selectThoraxSpot(cond.bestSpot);
+      } else {
+        updateSpotTelemetry();
+      }
+
+      audioEngine.updateFilterChain();
+      if (audioEngine.isPlaying) {
+        audioEngine.restartCurrentSource();
+      }
+      syncSourceModeUI();
+      renderConditionsList();
+    }
+
+    function selectThoraxSpot(spotId) {
+      state.selectedSpotId = spotId;
+      audioEngine.spotId = spotId;
+      audioEngine.updateFilterChain();
+
+      const spot = SPOTS[spotId] || SPOTS.mitral;
+      document.getElementById("monitorSpotBadge").textContent = t("spotBadge", trObj(spot.short));
+
+      Object.keys(SPOTS).forEach(k => {
+        const ring = document.getElementById(`ring-${k}`);
+        const g = document.querySelector(`.thorax-spot[data-spot="${k}"]`);
+        if (!g) return;
+        const circle = g.querySelectorAll("circle")[1];
+        const text = g.querySelector("text");
+        if (k === spotId) {
+          if (ring) {
+            ring.setAttribute("opacity", "0.7");
+            ring.classList.add("spot-ring-active");
+          }
+          circle.setAttribute("fill", SPOTS[k].color);
+          circle.setAttribute("stroke", "#FFFFFF");
+          text.setAttribute("fill", "#FFFFFF");
+        } else {
+          if (ring) {
+            ring.setAttribute("opacity", "0");
+            ring.classList.remove("spot-ring-active");
+          }
+          circle.setAttribute("fill", "#FFFFFF");
+          circle.setAttribute("stroke", SPOTS[k].color);
+          text.setAttribute("fill", SPOTS[k].color);
+        }
+      });
+
+      document.querySelectorAll(".spot-quick-btn").forEach(btn => {
+        if (btn.dataset.spot === spotId) {
+          btn.className = "spot-quick-btn touch-target-mobile py-2 md:py-1.5 px-1 rounded-lg text-[11px] font-semibold border border-[#BE123C] bg-[#BE123C] text-white cursor-pointer";
+        } else {
+          btn.className = "spot-quick-btn touch-target-mobile py-2 md:py-1.5 px-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer";
+        }
+      });
+
+      updateSpotTelemetry();
+    }
+
+    function updateSpotTelemetry() {
+      const cond = audioEngine.getActiveCondition();
+      const spot = SPOTS[state.selectedSpotId] || SPOTS.mitral;
+      const gainPct = Math.round((cond.spotGains[state.selectedSpotId] ?? 0.5) * 100);
+
+      document.getElementById("spotIntensityBadge").textContent = t("intensityBadge", gainPct);
+      document.getElementById("monitorGainReadout").textContent = t("gainReadout", gainPct);
+      document.getElementById("spotLiveNoteText").textContent = t("liveNote", trObj(spot.name), gainPct);
+    }
+
+    function updateAbButtonUI() {
+      const btn = document.getElementById("abCompareBtn");
+      const dot = document.getElementById("abDot");
+      const label = document.getElementById("abBtnLabel");
+      if (state.abCompareNormal) {
+        btn.className = "touch-target-mobile px-3 py-1.5 rounded-xl text-xs font-semibold border border-emerald-400 bg-emerald-50 text-emerald-900 flex items-center gap-1.5 transition cursor-pointer";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+        label.textContent = t("abReturn");
+      } else {
+        btn.className = "touch-target-mobile px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 flex items-center gap-1.5 transition cursor-pointer";
+        dot.className = "w-2 h-2 rounded-full bg-slate-400";
+        label.textContent = t("abCompare");
+      }
+    }
+
+    // =========================================================================
+    // 6. MODALITÀ QUIZ ALLA CIECA (BILINGUE)
+    // =========================================================================
+    function renderQuizOptions() {
+      const grid = document.getElementById("quizOptionsGrid");
+      grid.innerHTML = state.quiz.options.map(opt => `
+        <button type="button" data-quiz-opt="${opt.id}" class="quiz-choice-btn touch-target-mobile text-left p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50/70 hover:border-blue-300 transition cursor-pointer">
+          <div class="text-xs font-bold text-slate-900">${trObj(opt.title)}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">${trObj(opt.categoryLabel)}</div>
+        </button>
+      `).join("");
+
+      grid.querySelectorAll(".quiz-choice-btn").forEach(btn => {
+        btn.addEventListener("click", () => submitQuizGuess(btn.dataset.quizOpt));
+      });
+    }
+
+    function startNewQuizRound() {
+      audioEngine.unlockAudioContext();
+      const target = CONDITIONS[Math.floor(Math.random() * CONDITIONS.length)];
+      const distractors = CONDITIONS.filter(c => c.id !== target.id)
+        .sort(() => 0.5 - Math.random())
+        .slice(0, 3);
+      const options = [target, ...distractors].sort(() => 0.5 - Math.random());
+
+      state.quiz.targetCondition = target;
+      state.quiz.options = options;
+      state.quiz.answered = false;
+
+      state.selectedConditionId = target.id;
+      audioEngine.conditionId = target.id;
+      audioEngine.updateFilterChain();
+
+      document.getElementById("radCarotidArrow").setAttribute("opacity", "0");
+      document.getElementById("radAxillaArrow").setAttribute("opacity", "0");
+
+      const banner = document.getElementById("quizResultBanner");
+      banner.classList.add("hidden");
+
+      renderQuizOptions();
+      renderConditionsList();
+      updateSpotTelemetry();
+    }
+
+    function submitQuizGuess(chosenId) {
+      if (state.quiz.answered) return;
+      state.quiz.answered = true;
+      state.quiz.total++;
+
+      const target = state.quiz.targetCondition;
+      const isCorrect = chosenId === target.id;
+      if (isCorrect) {
+        state.quiz.score++;
+        state.quiz.streak++;
+      } else {
+        state.quiz.streak = 0;
+      }
+
+      document.getElementById("quizScoreDisplay").textContent = `${state.quiz.score} / ${state.quiz.total}`;
+      document.getElementById("quizStreakDisplay").textContent = `🔥 ${state.quiz.streak}`;
+
+      document.querySelectorAll(".quiz-choice-btn").forEach(btn => {
+        const id = btn.dataset.quizOpt;
+        btn.disabled = true;
+        if (id === target.id) {
+          btn.className = "quiz-choice-btn touch-target-mobile text-left p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-950";
+        } else if (id === chosenId && !isCorrect) {
+          btn.className = "quiz-choice-btn touch-target-mobile text-left p-3 rounded-xl border-2 border-rose-500 bg-rose-50 text-rose-950";
+        }
+      });
+
+      document.getElementById("radCarotidArrow").setAttribute("opacity", target.radCarotid ? "1" : "0");
+      document.getElementById("radAxillaArrow").setAttribute("opacity", target.radAxilla ? "1" : "0");
+      renderConditionsList();
+
+      const banner = document.getElementById("quizResultBanner");
+      banner.classList.remove("hidden");
+      banner.className = `p-3 rounded-xl text-xs leading-relaxed border ${
+        isCorrect ? "bg-emerald-50 border-emerald-200 text-emerald-950" : "bg-rose-50 border-rose-200 text-rose-950"
+      }`;
+      banner.innerHTML = `
+        <strong class="block mb-1">${isCorrect ? t("quizCorrect") : t("quizWrong", trObj(target.title))}</strong>
+        <span>${trObj(target.description)}</span>
+      `;
+    }
+
+    // =========================================================================
+    // 7. OSCILLOSCOPIO SINCRONIZZATO (ECG + PCG SINTETICO / ANALYSERNODE REALE)
+    // =========================================================================
+    function resizeOscilloscopeCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      const targetW = Math.round(rect.width * dpr);
+      const targetH = Math.round(rect.height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+    }
+
+    function computeEcgWaveform(p) {
+      const gauss = (x, mu, sigma, amp) => amp * Math.exp(-0.5 * Math.pow((x - mu) / sigma, 2));
+      const pWave = gauss(p, 0.14, 0.024, 0.16);
+      const qWave = -gauss(p, 0.28, 0.009, 0.14);
+      const rWave = gauss(p, 0.305, 0.012, 1.05);
+      const sWave = -gauss(p, 0.33, 0.010, 0.24);
+      const tWave = gauss(p, 0.65, 0.045, 0.28);
+      return pWave + qWave + rWave + sWave + tWave;
+    }
+
+    let lastAnimTs = performance.now();
+    function renderOscilloscopeLoop(nowTs) {
+      const dtSec = (nowTs - lastAnimTs) / 1000;
+      lastAnimTs = nowTs;
+
+      if (audioEngine.breathRunning && audioEngine.respMode === "auto") {
+        const respCyclesPerSec = audioEngine.rr / 60;
+        audioEngine.respPhase = (audioEngine.respPhase + dtSec * respCyclesPerSec) % 1;
+      }
+
+      const respText = document.getElementById("respPhaseText");
+      const respPill = document.getElementById("respPhasePill");
+      if (audioEngine.valsalvaActive) {
+        respText.textContent = t("pillValsalva");
+        respPill.className = "hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900";
+      } else if (audioEngine.respMode === "apnea") {
+        respText.textContent = t("pillApnea");
+        respPill.className = "hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700";
+      } else if (audioEngine.getInspirationFactor() > 0.25) {
+        respText.textContent = t("pillInsp");
+        respPill.className = "hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800";
+      } else {
+        respText.textContent = t("pillExp");
+        respPill.className = "hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700";
+      }
+
+      const canvas = document.getElementById("oscilloscopeCanvas");
+      resizeOscilloscopeCanvas(canvas);
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      const dpr = window.devicePixelRatio || 1;
+
+      if (w > 0 && h > 0) {
+        ctx.fillStyle = "#060A14";
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = "rgba(51, 65, 85, 0.28)";
+        ctx.lineWidth = 1;
+        const gridStep = 28 * dpr;
+        for (let x = 0; x < w; x += gridStep) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+          ctx.stroke();
+        }
+        for (let y = 0; y < h; y += gridStep) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+
+        const dividerY = h * 0.43;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+        ctx.setLineDash([4 * dpr, 4 * dpr]);
+        ctx.beginPath();
+        ctx.moveTo(0, dividerY);
+        ctx.lineTo(w, dividerY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const beatMs = 60000 / audioEngine.bpm;
+        const cyclePhase = audioEngine.isPlaying ? ((nowTs % beatMs) / beatMs) : 0.15;
+
+        const cycleBadge = document.getElementById("monitorCycleBadge");
+        cycleBadge.textContent = (cyclePhase >= 0.30 && cyclePhase <= 0.68) ? t("systole") : t("diastole");
+
+        const cond = audioEngine.getActiveCondition();
+        const s = cond.sound;
+        const spotGain = cond.spotGains[state.selectedSpotId] ?? 0.5;
+        const inspFactor = audioEngine.getInspirationFactor();
+        const isValsalva = audioEngine.valsalvaActive;
+
+        // Onda respiratoria di sfondo
+        ctx.fillStyle = "rgba(56, 189, 248, 0.08)";
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let x = 0; x <= w; x += 4) {
+          const rp = ((x / w) + audioEngine.respPhase) % 1;
+          const rAmp = rp < 0.45 ? Math.sin((rp / 0.45) * Math.PI) : 0;
+          ctx.lineTo(x, h - rAmp * (h * 0.22));
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // ECG Derivazione II
+        const ecgBaseY = h * 0.26;
+        const ecgScale = h * 0.17;
+        ctx.strokeStyle = "#34D399";
+        ctx.lineWidth = 2 * dpr;
+        ctx.beginPath();
+        for (let x = 0; x < w; x += 2) {
+          const p = ((x / w) * 2.0 + cyclePhase) % 1;
+          const y = ecgBaseY - computeEcgWaveform(p) * ecgScale;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // PCG Sintetico o Waveform Reale Live via AnalyserNode
+        const pcgBaseY = h * 0.74;
+        const pcgScale = h * 0.21;
+        const isRealAudioActive =
+          audioEngine.sourceMode === "real" &&
+          state.savedRealTrackIds.has(audioEngine.conditionId) &&
+          audioEngine.isPlaying &&
+          audioEngine.analyser;
+
+        ctx.strokeStyle = isRealAudioActive ? "#38BDF8" : "#FB7185";
+        ctx.lineWidth = 1.9 * dpr;
+        ctx.beginPath();
+
+        if (isRealAudioActive) {
+          audioEngine.analyser.getByteTimeDomainData(audioEngine.timeDomainData);
+          const bufLen = audioEngine.timeDomainData.length;
+          for (let x = 0; x < w; x += 1.5) {
+            const idx = Math.min(bufLen - 1, Math.floor((x / w) * bufLen));
+            const norm = (audioEngine.timeDomainData[idx] - 128) / 128;
+            const y = pcgBaseY - norm * (pcgScale * 1.45);
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          ctx.font = `700 ${10 * dpr}px "JetBrains Mono", monospace`;
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#38BDF8";
+          ctx.fillText(t("liveWaveformBanner"), 14 * dpr, dividerY + 15 * dpr);
+        } else {
+          const splitMs = (s.splitBaseMs ?? 8) + ((s.splitInspMs ?? 25) - (s.splitBaseMs ?? 8)) * inspFactor;
+          const splitPhaseOffset = Math.min(0.055, (splitMs / 1000) / (60 / audioEngine.bpm));
+
+          for (let x = 0; x < w; x += 1.5) {
+            const p = ((x / w) * 2.0 + cyclePhase) % 1;
+            let vib = 0;
+
+            if (s.s4 && Math.abs(p - 0.22) < 0.024) {
+              vib += Math.sin(p * 230) * Math.exp(-Math.abs(p - 0.22) * 95) * 0.62 * s.s4 * spotGain;
+            }
+            const dS1 = Math.abs(p - 0.315);
+            if (dS1 < 0.028) {
+              vib += Math.sin(p * 330) * Math.exp(-dS1 * 95) * 0.75 * (s.s1 ?? 1.0);
+            }
+            if (s.click) {
+              const cPos = 0.315 + 0.355 * (isValsalva ? 0.30 : s.click.offsetRatio);
+              if (Math.abs(p - cPos) < 0.015) {
+                vib += Math.sin(p * 780) * Math.exp(-Math.abs(p - cPos) * 160) * 0.78 * spotGain;
+              }
+            }
+            const dA2 = Math.abs(p - 0.67);
+            if (dA2 < 0.022) {
+              vib += Math.sin(p * 420) * Math.exp(-dA2 * 115) * 0.68 * (s.a2 ?? 1.0);
+            }
+            if (splitMs > 16) {
+              const dP2 = Math.abs(p - (0.67 + splitPhaseOffset));
+              if (dP2 < 0.022) {
+                vib += Math.sin(p * 400) * Math.exp(-dP2 * 115) * 0.65 * (s.p2 ?? 1.0);
+              }
+            }
+            if (s.openingSnap && Math.abs(p - 0.735) < 0.015) {
+              vib += Math.sin(p * 690) * Math.exp(-Math.abs(p - 0.735) * 160) * 0.72 * spotGain;
+            }
+            if (s.s3 && Math.abs(p - 0.79) < 0.026) {
+              vib += Math.sin(p * 230) * Math.exp(-Math.abs(p - 0.79) * 90) * 0.66 * s.s3 * spotGain;
+            }
+            if (s.rub && (Math.abs(p - 0.44) < 0.038 || Math.abs(p - 0.76) < 0.035 || Math.abs(p - 0.21) < 0.03)) {
+              vib += (Math.sin(p * 820) * 0.6 + Math.cos(p * 1130) * 0.4) * 0.64 * spotGain;
+            }
+            if (s.murmur) {
+              const m = s.murmur;
+              let dyn = 1.0;
+              if (m.valsalvaBoost) dyn = isValsalva ? 1.38 : 0.78;
+              else if (m.inspBoost) {
+                dyn = 0.85 + 0.42 * inspFactor;
+                if (isValsalva) dyn *= 0.62;
+              } else if (isValsalva && m.phase === "systolic") dyn *= 0.62;
+
+              const amp = 0.62 * m.gain * spotGain * dyn;
+
+              if (m.phase === "systolic" && p > 0.34 && p < 0.64) {
+                const env = m.shape === "diamond" ? Math.sin(((p - 0.34) / 0.30) * Math.PI) : 0.88;
+                vib += (Math.sin(p * 680) * 0.55 + Math.cos(p * 970) * 0.45) * env * amp;
+              } else if (m.phase === "late_systolic") {
+                const cStart = 0.315 + 0.355 * (isValsalva ? 0.30 : (s.click?.offsetRatio ?? 0.48));
+                if (p > cStart && p < 0.66) {
+                  const env = (p - cStart) / (0.66 - cStart);
+                  vib += (Math.sin(p * 740) * 0.6 + Math.cos(p * 1020) * 0.4) * env * amp;
+                }
+              } else if (m.phase === "diastolic_early" && p > 0.69 && p < 0.94) {
+                const env = 1 - (p - 0.69) / 0.25;
+                vib += (Math.sin(p * 820) * 0.6 + Math.cos(p * 1140) * 0.4) * env * amp;
+              } else if (m.phase === "diastolic_rumble" && p > 0.76 && p < 0.97) {
+                const presys = p > 0.90 ? 1.15 : 0.75;
+                vib += Math.sin(p * 340) * presys * amp;
+              } else if (m.phase === "continuous") {
+                const env = 0.45 + 0.55 * Math.exp(-Math.pow((p - 0.67) / 0.16, 2));
+                vib += (Math.sin(p * 710) * 0.55 + Math.cos(p * 980) * 0.45) * env * amp;
+              }
+            }
+
+            const y = pcgBaseY - vib * pcgScale;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          ctx.font = `700 ${10 * dpr}px "JetBrains Mono", monospace`;
+          ctx.textAlign = "center";
+
+          const drawEventLabel = (eventPhase, text, color) => {
+            let relX = (eventPhase - cyclePhase);
+            if (relX < 0) relX += 1;
+            const screenX = relX * (w * 0.5);
+            if (screenX > 20 * dpr && screenX < w - 20 * dpr) {
+              ctx.fillStyle = color;
+              ctx.fillText(text, screenX, dividerY + 15 * dpr);
+            }
+          };
+
+          drawEventLabel(0.315, "S1", "#F8FAFC");
+          if (splitMs > 16) {
+            drawEventLabel(0.66, "A2", "#F8FAFC");
+            drawEventLabel(0.67 + splitPhaseOffset + 0.015, "P2", "#38BDF8");
+          } else {
+            drawEventLabel(0.67, "S2", "#F8FAFC");
+          }
+          if (s.s3) drawEventLabel(0.79, "S3", "#FBBF24");
+          if (s.s4) drawEventLabel(0.22, "S4", "#FBBF24");
+          if (s.click) drawEventLabel(0.315 + 0.355 * (isValsalva ? 0.30 : s.click.offsetRatio), "Click", "#F472B6");
+          if (s.openingSnap) drawEventLabel(0.735, "OS", "#F472B6");
+          if (s.murmur) {
+            if (s.murmur.phase === "systolic" || s.murmur.phase === "late_systolic") {
+              drawEventLabel(0.50, t("lblSystolicMurmur"), "#FDA4AF");
+            } else if (s.murmur.phase === "diastolic_early" || s.murmur.phase === "diastolic_rumble") {
+              drawEventLabel(0.83, t("lblDiastolicMurmur"), "#FDA4AF");
+            } else if (s.murmur.phase === "continuous") {
+              drawEventLabel(0.67, t("lblContinuousMurmur"), "#FDA4AF");
+            }
+          }
+        }
+      }
+
+      requestAnimationFrame(renderOscilloscopeLoop);
+    }
+
+    // =========================================================================
+    // 8. INIZIALIZZAZIONE EVENTI DOM, PWA IOS & RIPRISTINO INDEXEDDB
+    // =========================================================================
+    window.addEventListener("load", async () => {
+      syncResponsiveLibraryPlacement();
+      window.addEventListener("resize", syncResponsiveLibraryPlacement);
+
+      // Rilevamento iOS Safari non ancora in modalità standalone per mostrare il banner PWA
+      const isIosDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isStandalone = window.navigator.standalone === true ||
+        window.matchMedia("(display-mode: standalone)").matches;
+      const pwaDismissed = localStorage.getItem("cardiosound_pwa_dismissed") === "1";
+
+      if (isIosDevice && !isStandalone && !pwaDismissed) {
+        document.getElementById("iosPwaBanner").classList.remove("hidden");
+      }
+
+      document.getElementById("pwaShowStepsBtn").addEventListener("click", () => {
+        document.getElementById("pwaStepsPanel").classList.toggle("hidden");
+      });
+
+      document.getElementById("pwaDismissBtn").addEventListener("click", () => {
+        document.getElementById("iosPwaBanner").classList.add("hidden");
+        localStorage.setItem("cardiosound_pwa_dismissed", "1");
+      });
+
+      document.querySelectorAll("[data-set-lang]").forEach(btn => {
+        btn.addEventListener("click", () => setLanguage(btn.dataset.setLang));
+      });
+
+      document.getElementById("mainPlayBtn").addEventListener("click", () => {
+        if (audioEngine.isPlaying) audioEngine.stop();
+        else audioEngine.start();
+        syncHeaderControlsUI();
+      });
+
+      document.getElementById("breathToggleBtn").addEventListener("click", () => {
+        audioEngine.breathRunning = !audioEngine.breathRunning;
+        syncHeaderControlsUI();
+      });
+
+      document.getElementById("respModeSelect").addEventListener("change", e => {
+        audioEngine.respMode = e.target.value;
+        audioEngine.breathRunning = audioEngine.respMode === "auto";
+        syncHeaderControlsUI();
+      });
+
+      document.getElementById("valsalvaToggleBtn").addEventListener("click", () => {
+        audioEngine.valsalvaActive = !audioEngine.valsalvaActive;
+        syncHeaderControlsUI();
+      });
+
+      document.getElementById("scopeDiaphragmBtn").addEventListener("click", () => {
+        audioEngine.scopeMode = "diaphragm";
+        audioEngine.updateFilterChain();
+        syncHeaderControlsUI();
+      });
+
+      document.getElementById("scopeBellBtn").addEventListener("click", () => {
+        audioEngine.scopeMode = "bell";
+        audioEngine.updateFilterChain();
+        syncHeaderControlsUI();
+      });
+
+      const bpmSlider = document.getElementById("bpmSlider");
+      bpmSlider.addEventListener("input", e => setHeartRateOrPlaybackSpeed(parseInt(e.target.value, 10)));
+      document.getElementById("bpmMinusBtn").addEventListener("click", () => {
+        const isReal = audioEngine.sourceMode === "real" && state.savedRealTrackIds.has(state.selectedConditionId);
+        setHeartRateOrPlaybackSpeed(isReal ? Math.round(audioEngine.playbackRate * 100) - 5 : audioEngine.bpm - 5);
+      });
+      document.getElementById("bpmPlusBtn").addEventListener("click", () => {
+        const isReal = audioEngine.sourceMode === "real" && state.savedRealTrackIds.has(state.selectedConditionId);
+        setHeartRateOrPlaybackSpeed(isReal ? Math.round(audioEngine.playbackRate * 100) + 5 : audioEngine.bpm + 5);
+      });
+      document.getElementById("bpmReadout").addEventListener("dblclick", () => {
+        const isReal = audioEngine.sourceMode === "real" && state.savedRealTrackIds.has(state.selectedConditionId);
+        setHeartRateOrPlaybackSpeed(isReal ? 100 : 72);
+      });
+
+      document.getElementById("sourceSynthBtn").addEventListener("click", () => {
+        audioEngine.sourceMode = "synth";
+        if (audioEngine.isPlaying) audioEngine.restartCurrentSource();
+        syncSourceModeUI();
+      });
+
+      document.getElementById("sourceRealBtn").addEventListener("click", () => {
+        if (!state.savedRealTrackIds.has(state.selectedConditionId)) {
+          document.getElementById("realAudioFileInput").click();
+          return;
+        }
+        audioEngine.sourceMode = "real";
+        if (audioEngine.isPlaying) audioEngine.restartCurrentSource();
+        syncSourceModeUI();
+      });
+
+      const fileInput = document.getElementById("realAudioFileInput");
+      document.getElementById("uploadRealAudioBtn").addEventListener("click", () => fileInput.click());
+
+      fileInput.addEventListener("change", async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const condId = state.selectedConditionId;
+        const statusEl = document.getElementById("realAudioFileStatus");
+        statusEl.textContent = t("sourceDecoding");
+
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          await realAudioDB.saveTrack(condId, file.name, file.type || "audio/wav", arrayBuffer);
+          await audioEngine.decodeAndCacheRealTrack(condId, file.name, arrayBuffer);
+          state.savedRealTrackIds.add(condId);
+          audioEngine.sourceMode = "real";
+          if (audioEngine.isPlaying) audioEngine.restartCurrentSource();
+          renderConditionsList();
+          syncSourceModeUI();
+        } catch (err) {
+          console.error("Errore caricamento audio reale:", err);
+          statusEl.textContent = t("sourceError");
+        } finally {
+          fileInput.value = "";
+        }
+      });
+
+      document.getElementById("removeRealAudioBtn").addEventListener("click", async () => {
+        const condId = state.selectedConditionId;
+        await realAudioDB.deleteTrack(condId);
+        state.savedRealTrackIds.delete(condId);
+        audioEngine.realBuffersCache.delete(condId);
+        audioEngine.realTrackMeta.delete(condId);
+        audioEngine.sourceMode = "synth";
+        if (audioEngine.isPlaying) audioEngine.restartCurrentSource();
+        renderConditionsList();
+        syncSourceModeUI();
+      });
+
+      const volSlider = document.getElementById("volSlider");
+      volSlider.addEventListener("input", e => {
+        const val = parseInt(e.target.value, 10);
+        audioEngine.volume = val / 100;
+        audioEngine.muted = val === 0;
+        volSlider.style.setProperty("--fill-pct", `${val}%`);
+        document.getElementById("volIconOn").classList.toggle("hidden", audioEngine.muted);
+        document.getElementById("volIconOff").classList.toggle("hidden", !audioEngine.muted);
+        audioEngine.updateGain();
+      });
+
+      document.getElementById("muteBtn").addEventListener("click", () => {
+        audioEngine.muted = !audioEngine.muted;
+        document.getElementById("volIconOn").classList.toggle("hidden", audioEngine.muted);
+        document.getElementById("volIconOff").classList.toggle("hidden", !audioEngine.muted);
+        audioEngine.updateGain();
+      });
+
+      document.getElementById("searchConditionInput").addEventListener("input", e => {
+        state.searchQuery = e.target.value;
+        renderConditionsList();
+      });
+
+      document.querySelectorAll(".cat-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.categoryFilter = btn.dataset.cat;
+          document.querySelectorAll(".cat-pill").forEach(b => {
+            b.className = "cat-pill px-3 py-1.5 md:px-2.5 md:py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer shrink-0";
+          });
+          btn.className = "cat-pill px-3 py-1.5 md:px-2.5 md:py-1 rounded-lg text-[11px] font-semibold bg-[#BE123C] text-white cursor-pointer shrink-0";
+          renderConditionsList();
+        });
+      });
+
+      document.querySelectorAll(".thorax-spot, .spot-quick-btn").forEach(el => {
+        el.addEventListener("click", () => {
+          audioEngine.unlockAudioContext();
+          selectThoraxSpot(el.dataset.spot);
+        });
+      });
+
+      document.getElementById("abCompareBtn").addEventListener("click", () => {
+        audioEngine.unlockAudioContext();
+        if (!state.abCompareNormal) {
+          state.savedConditionBeforeAb = state.selectedConditionId;
+          state.abCompareNormal = true;
+          audioEngine.conditionId = "normal";
+          audioEngine.updateFilterChain();
+        } else {
+          state.abCompareNormal = false;
+          audioEngine.conditionId = state.savedConditionBeforeAb || state.selectedConditionId;
+          audioEngine.updateFilterChain();
+        }
+        if (audioEngine.isPlaying) audioEngine.restartCurrentSource();
+        updateAbButtonUI();
+        updateSpotTelemetry();
+        renderConditionsList();
+      });
+
+      document.querySelectorAll(".didactic-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tab = btn.dataset.didacticTab;
+          state.didacticTab = tab;
+          document.querySelectorAll(".didactic-tab-btn").forEach(b => {
+            b.className = "didactic-tab-btn touch-target-mobile px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer";
+          });
+          btn.className = "didactic-tab-btn touch-target-mobile px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs cursor-pointer";
+
+          if (tab === "quiz") {
+            document.getElementById("didactic-view-info").classList.add("hidden");
+            document.getElementById("didactic-view-quiz").classList.remove("hidden");
+            document.getElementById("abCompareBtn").classList.add("hidden");
+            startNewQuizRound();
+          } else {
+            document.getElementById("didactic-view-quiz").classList.add("hidden");
+            document.getElementById("didactic-view-info").classList.remove("hidden");
+            document.getElementById("abCompareBtn").classList.remove("hidden");
+            selectCondition(state.selectedConditionId, false);
+          }
+        });
+      });
+
+      document.getElementById("quizHintBtn").addEventListener("click", () => {
+        const target = state.quiz.targetCondition;
+        if (!target) return;
+        const banner = document.getElementById("quizResultBanner");
+        banner.classList.remove("hidden");
+        banner.className = "p-3 rounded-xl text-xs leading-relaxed border bg-amber-50 border-amber-200 text-amber-950";
+        banner.innerHTML = t("quizHintText", trObj(target.bestSpotLabel), trObj(target.recommendedScope), trObj(target.timingHint));
+      });
+
+      document.getElementById("quizNextCaseBtn").addEventListener("click", startNewQuizRound);
+
+      try {
+        const savedIds = await realAudioDB.getAllSavedConditionIds();
+        state.savedRealTrackIds = savedIds;
+        for (const id of savedIds) {
+          const rec = await realAudioDB.getTrack(id);
+          if (rec) {
+            audioEngine.realTrackMeta.set(id, { fileName: rec.fileName, duration: 0 });
+            await audioEngine.decodeAndCacheRealTrack(id, rec.fileName, rec.arrayBuffer);
+          }
+        }
+      } catch (err) {
+        console.warn("IndexedDB non disponibile:", err);
+      }
+
+      setLanguage(state.lang);
+      selectCondition("normal", true);
+      requestAnimationFrame(renderOscilloscopeLoop);
+    });
+  </script>
+</body>
+</html>
